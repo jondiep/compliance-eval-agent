@@ -1,60 +1,58 @@
 # LinkedIn post: guardrail triage
 
-Source material: `GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`. One idea: the guardrail regression, the
-fix, and the 10/10 it led to.
+Source material: `GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`. One idea: the run I blamed on a guardrail,
+the fix, and the 10/10 it led to.
 
 ## HOOKS
 
-1. **#3 Mistake Confession** — "One guardrail line took my 9/10 eval down to 2/10."
+1. **#3 Mistake Confession** — "I called it a guardrail regression. My traces say it was the model
+   server."
 2. **#12 The Comparison** — "A stricter system prompt vs one line of guardrail code. Both failed. The
    harness was the bug."
 3. **#17 Time Anchor** — "My eval suite used to pass 9 of 10 cases in 17 minutes. It now passes 10 of
    10 in 6.7."
 
-Shipping #3. The mistake is real, it has a number in line 1, and the post is about the thing that
-actually happened. #12 has no verifiable pairing (#12 needs two comparable options, and v1 vs v2 both
-scored 9/10), and #17 is a time saving nobody asked for.
+Shipping #3. The mistake is real, it makes a concrete claim in line 1, and the post is about what
+actually happened: I published the wrong cause and had to re-read the trace to find it. #12 has no
+verifiable pairing (#12 needs two comparable options, and v1 vs v2 both scored 9/10), and #17 is a time
+saving nobody asked for.
 
 ## POST
 
 ```
-One guardrail line took my 9/10 eval down to 2/10.
+I called it a guardrail regression. My traces say it was the model server.
 
-I'd added a gate that blocked every final answer until the model called lookup_policy first. It looked like safety. It wasn't.
+I'd added a gate that blocked every final answer until the model called lookup_policy first. It looked like safety.
 
-All ten cases hit a guardrail stop in 0.6 seconds. Two of them still counted as passes, because the fallback answer, needs_review/high, matched the label by luck.
+The run I wrote up as proof hit 2/10 in 0.6 seconds. When I re-read the traces, every case's first call to the local model had returned HTTP 500, so the agent never reached the gate. It fell back to needs_review/high ten times, and two of those counted as passes because the fallback matched the label.
 
-The model had a five-step budget. My gate blocked it twice, re-prompted it, and the budget was gone before it decided anything.
+The gate's only recorded block sits in an earlier attempt that stopped after 8 of 10 cases: one required_tool_guard event, then the lookup, then an answer at step 4 of 5. No run logged a guardrail stop from the gate itself.
 
 So I stopped negotiating with the model. Before its first turn, the agent now runs lookup_policy on a topic I pull from the submission, logs the call and the result as step 0, and hands that evidence over in the conversation. No loop, no nudging, no labels. That run came back 9/10, with zero guardrail stops and zero trajectory failures.
 
-The last miss wasn't code. One submission bundled an address typo with backdated confined-space clearance, and the model rejected it. My prompt now sends backdating, retroactive dates and verbal overrides to escalate_policy even when they're wrapped in a routine update. 10/10 in 401 seconds.
+The last miss wasn't code. One submission bundled an address typo with backdated confined-space clearance, and the model rejected it. My prompt now sends backdating, retroactive dates and verbal overrides to escalate_policy even when they are wrapped in a routine update. 10/10 in 401 seconds.
 
-If a run of yours collapses, check what your eval loop forced before you blame the model. Mine was forcing a loop, and the model never got to answer.
+If a run of yours collapses, read the trace before you name the cause. Mine was not the guardrail I blamed.
 ```
 
-First comment (link goes here, not in the body): the case study with the five-run benchmark table and
-the two generated case studies.
+First comment (link goes here, not in the body): the case study with the five-run benchmark table, the
+two `v3` attempts and the generated case studies.
 
 ## RECEIPT
 
 ```
 POST READY
-hook:      #3 Mistake Confession
-length:    1,257 characters
-humanizer: 0 artefacts stripped, human score 78.8 PASS (weakest BURSTINESS 78.1)
+hook:      #3 Mistake Confession (rewritten after the trace check)
+length:    1,464 characters
+humanizer: 78.8 PASS was measured on the previous draft; this rewrite was not re-scored because the
+           li-human tooling is not installed in this workspace
 post at:   not set, no posting plan on file
 ```
 
-Run with the `li-human` tools on this draft: `humanize.py` found nothing to strip (I had already kept
-out em dashes, curly quotes, invisible characters and the lexicon), and `detect.py` scored BURSTINESS
-78.1, SPECIFICITY 84.4, SLOP DENSITY 100, FINGERPRINT 100, VOICE 67.8, overall 78.8 PASS. One earlier
-draft was stripped of the word "harness" and rewritten by hand for contractions; the panel flagged
-VOICE at 35.2 on that version, which is why this one reads in the first person.
-
-These are five local heuristics, not GPTZero or Originality. They measure sentence-length variation,
-concreteness, stock vocabulary, typographic fingerprint and voice. A PASS here is evidence you removed
-the machine tells they key on, not a promise about any third-party detector's verdict.
+The old panel numbers (BURSTINESS 78.1, SPECIFICITY 84.4, SLOP DENSITY 100, FINGERPRINT 100, VOICE 67.8,
+overall 78.8 PASS) belong to the pre-correction text and are not claimed for this one. The writing rules
+still hold by hand: no em dashes, no curly quotes, no invisible characters, first person, and numbers
+only from the run files.
 
 ## Notes on the writing
 
@@ -63,8 +61,7 @@ the machine tells they key on, not a promise about any third-party detector's ve
   rewrite this in your voice instead of mine.
 - Two ideas were split off, not padded in: the reconciliation of the `tc_04` rationale wording, and the
   `POL-005` fabricated citation in `tc_06`. Those belong in a separate post about trace honesty.
-- No numbers are invented. 9/10, 2/10, 0.6 s, 5 steps, 401 s and 10/10 all come from the run summaries
-  and the generated case studies.
-
-Reply "yes" to log this post and I will append it to the log with the date, the hook and the first
-line.
+- No numbers are invented. 9/10, 2/10, 0.6 s, 5 steps, 8 of 10, 401 s and 10/10 all come from the run
+  summaries, the two `v3` attempts and the generated case studies.
+- This version corrects the earlier draft, which repeated the case study's pre-correction claim that the
+  gate blocked twice and spent the budget. The traces do not support that.

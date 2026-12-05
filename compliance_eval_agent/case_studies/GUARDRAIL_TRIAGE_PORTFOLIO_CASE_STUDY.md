@@ -1,7 +1,7 @@
 # Guardrail Triage: From a 2/10 Regression to 10/10
 
-A case study of a small local agent that triages contractor compliance submissions, and of a
-guardrail that quietly broke it before the evaluation caught the mistake.
+A case study of a small local agent that triages contractor compliance submissions, and of a run
+that looked like a guardrail regression until its traces showed a model outage.
 
 **Model:** `qwen3:8b`, served locally by Ollama, no hosted API, no judge model in the headline run.
 **Final run:** `full_v5` — **10/10 cases passed**, 1.000 decision accuracy, 1.000 risk accuracy,
@@ -53,28 +53,33 @@ different actor from the model's, never blended into it.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `full_v1` | Baseline prompt and loop | 9/10 (0.900) | 0.900 | 0.900 | 0 | 0 | 4 | 0 | 1,034.1 s |
 | `full_v2` | Strict-compliance prompt rewrite | 9/10 (0.900) | 0.900 | 0.800 | 0 | 0 | 6 | 0 | 661.1 s |
-| `full_v3` | Step-burning loop gate | 2/10 (0.200) | 0.200 | 0.600 | 0 | 0 | 8 | **10** | 0.6 s |
+| `full_v3` | Pre-decision tool gate (run hit an Ollama 500) | 2/10 (0.200) | 0.200 | 0.600 | 0 | 0 | 8 | **10** | 0.6 s |
 | `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 (0.900) | 0.900 | 1.000 | 0 | 0 | 0 | 0 | 710.8 s |
 | `full_v5` | Sharpened `escalate_policy` / `rejected` boundary | **10/10 (1.000)** | **1.000** | **1.000** | **0** | **0** | **0** | **0** | 401.3 s |
 
-Source files: `results/full_v*_summary.json` and `results/full_v*_jsonl` (untouched by this write-up).
+Source files: `results/full_v*_summary.json` and `results/full_v*.jsonl` (untouched by this write-up).
+`results/` also holds the earlier 8-case `v3` attempt, `full_v3_20261205T164126_364109Z.jsonl`, which has
+no summary file.
 
 ### v1 — 9/10, and the real problem was invisible
 
 `tc_04` (electrical panel maintenance, no certification, no voltage) came back `rejected/high`
-instead of `needs_review/medium`. Four cases also failed the trajectory check because
-`lookup_policy` was never called before the final answer: the model was deciding from memory.
+instead of `needs_review/medium`. Four cases also failed the trajectory check, and only one of them for a
+missing lookup: `tc_09` decided without ever calling `lookup_policy`, while `tc_06`, `tc_07` and `tc_08`
+cited rule IDs (`POL-010`, `POL-006`, `POL-008`/`POL-007`) that their tool calls never returned.
 
 ### v2 — a stricter prompt fixed nothing structural
 
 Rewriting the system prompt made the model more careful about what it said, not about what it did.
-Trajectory failures rose from 4 to 6, and `tc_04` now produced `needs_review` but carried `high`
-risk, so risk accuracy fell to 0.800. Prompt text alone could not make a tool call happen.
+Trajectory failures rose from 4 to 6, and `tc_09` now carried `high` risk instead of `medium`
+(`needs_review/high`), so risk accuracy fell to 0.800; `tc_04` stayed `rejected/high`. Prompt text alone
+could not make a tool call happen.
 
-### v3 — the regression: a guardrail that burned the budget
+### v3 — the regression: a gate, and a run that measured the fallback
 
 So the gate went in: block any final answer until `lookup_policy` had run, log a `system_guard` event,
-re-prompt the model. It looks like safety. It was the worst run of the five.
+re-prompt the model. It looks like safety. It was the worst run of the five, and then the traces told me
+that the run behind these numbers never reached it.
 
 | Symptom | Number |
 | --- | --- |
@@ -82,12 +87,24 @@ re-prompt the model. It looks like safety. It was the worst run of the five.
 | Wall-clock for the whole suite | 0.6 s |
 | Cases passed by accident | 2 |
 
-The arithmetic is simple and unforgiving. The case budget is 5 model steps. The gate blocked the
-model's first answer, re-prompted, blocked the second answer, re-prompted, and the budget was spent
-without a single real decision. Every case fell through to the safe fallback, `needs_review/high`. Two
-cases still "passed", because `needs_review` happened to be their label; the risk level was wrong on
-both. A harness that spends the budget on blocking converts a model that could answer into a model that
-never gets to.
+`results/` holds two `v3` attempts, and only one of them has a summary:
+
+- `full_v3_20261205T164126` ran the gate, reached 8 of the 10 cases and stopped without a summary. Its
+  `tc_07` trace shows the gate working: `system_guard` / `required_tool_guard` with
+  `reason: missing_required_tool_lookup`, then `lookup_policy`, then an answer at step 4 of the 5-step
+  budget.
+- `full_v3_20261205T171121` is the run behind the table's numbers. It never reached the gate: every
+  case's first Ollama call failed with `HTTPError: 500 Server Error`, so `run_case` took its error
+  branch and returned the safe fallback. All ten traces are the same two events, `input_guard` then
+  `guardrail_stop` with the HTTP 500 reason at step 1.
+
+So the 2/10 and the 0.6 s measure the agent's safe fallback, not the gate's cost; no recorded run
+logged a `guardrail_stop` from the gate itself.
+
+The arithmetic is still unforgiving, just at a different address. The case budget is 5 model steps, and
+with the model unreachable every case fell through to `needs_review/high`; two cases still "passed",
+because that fallback happened to be their label, and the risk level was wrong on both. A fallback and a
+gate wear the same aggregate numbers, and only the trace separates them.
 
 ### v4 — remove the negotiation, pre-fetch the evidence
 
@@ -201,7 +218,9 @@ a polished product.
 | Approval of routine admin | Model | `tc_08` `approved/low`, zero escalation |
 
 The split matters for the write-up: a harness that forces behaviour must be measured like a model, and
-v3 shows why. A harness gate is not free safety; it was 10 guardrail stops and a 0.2 pass rate.
+v3 shows why. The run I first quoted as the gate burning the budget was the safe fallback under a model
+outage, with 10 stops and a 0.2 pass rate; the gate's own block is one `required_tool_guard` in an
+incomplete run.
 
 ## Reproduce
 
@@ -235,4 +254,6 @@ the suite runs on a bare interpreter. Compare runs with `compare_runs.py`; rende
 
 **Bottom line:** a small model reached 10/10 on a narrow but adversarial slice once the harness stopped
 fighting it and the prompt drew the `escalate_policy` boundary. The 2/10 regression in the middle is the
-most useful artifact: the guardrail that looked safest was the one spending the budget.
+most useful artifact, for a different reason than I first wrote: it looked like a guardrail spending the
+budget, and the traces show a safety fallback under an outage. Either way the harness decided the score,
+not the model.

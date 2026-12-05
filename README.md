@@ -17,13 +17,15 @@ preserved, so the source here is the final state).
 | --- | --- | --- | --- | --- | --- | --- |
 | `full_v1` | Baseline | 9/10 | 0.900 | 0.900 | 4 | 0 |
 | `full_v2` | Stricter compliance prompt | 9/10 | 0.900 | 0.800 | 6 | 0 |
-| `full_v3` | Loop gate (regression) | 2/10 | 0.200 | 0.600 | 8 | **10** |
+| `full_v3` | Loop gate (run hit an Ollama 500) | 2/10 | 0.200 | 0.600 | 8 | **10** |
 | `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 |
 | **`full_v5`** | **Sharpened `escalate_policy` / `rejected` boundary** | **10/10** | **1.000** | **1.000** | **0** | **0** |
 
-The interesting run is `full_v3`, where one guardrail took the suite from 9/10 to 2/10 in 0.6 seconds by
-blocking the model's answer until it called a tool. The fix was not a better guardrail; it was removing
-the negotiation and pre-fetching the evidence deterministically. The full write-up, including both
+The interesting run is `full_v3`: it reads as one guardrail taking the suite from 9/10 to 2/10 in 0.6
+seconds, but its traces show every Ollama call failing with `HTTPError: 500` and the agent falling back
+to `needs_review/high` on each case; an earlier 8-case attempt shows the actual gate (one
+`required_tool_guard` block, then a lookup, then an answer at step 4 of 5). The fix was not a better
+guardrail; it was removing the negotiation and pre-fetching the evidence deterministically. The full write-up, including both
 generated case studies, is
 [`compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
 
@@ -82,8 +84,8 @@ Inspect a run:
 ```bash
 python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --list
 python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_06
-python3 view_traces.py        # trace timeline
-python3 compare_runs.py       # case-by-case diff between two runs
+python3 view_traces.py --run full_v5 --case tc_06   # trace timeline (newest match)
+python3 compare_runs.py results/full_v4_20261205T171740_248821Z.jsonl results/full_v5_20261205T173311_331571Z.jsonl
 ```
 
 ## How it works

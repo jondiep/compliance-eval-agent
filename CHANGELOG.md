@@ -3,7 +3,10 @@
 Five measured iterations of the same 10-case suite, each with its `results/` and
 `traces/` evidence committed. Per-iteration source snapshots were **not**
 preserved, so the source in this repository is the final (`full_v5`) state; the
-prompt and harness changes are described here exactly as they were made.
+prompt and harness changes are described here as they were made.
+
+Correction: the `full_v3` account below was rewritten after re-reading its traces. The recorded run
+never reached the gate; every Ollama call failed with `HTTPError: 500` and the agent fell back.
 
 | Run | Change | Passed | Decision | Risk | Traj. fail | Stops | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -20,8 +23,9 @@ prompt and harness changes are described here exactly as they were made.
 - Traces: fixed 10-key JSONL schema with `actor` in `model` / `tool` /
   `system_guard`.
 - Result: 9/10. `tc_04` produced `rejected/high` instead of
-  `needs_review/medium`; four cases never called `lookup_policy` before the
-  final answer.
+  `needs_review/medium`; four cases failed the trajectory check: `tc_09` never
+  called `lookup_policy`, and `tc_06`, `tc_07`, `tc_08` cited rule IDs their
+  tool calls never returned.
 
 ## `full_v2` — a stricter system prompt
 
@@ -29,7 +33,7 @@ prompt and harness changes are described here exactly as they were made.
   `lookup_policy` before any decision, zero trust for verbal or commercial
   overrides, contradictions must be rejected, missing proof must be reviewed.
 - Result: 9/10. Trajectory failures rose 4 → 6 and risk accuracy fell to 0.800
-  (`tc_04` became `needs_review/high`). Prompt text alone could not force a
+  (`tc_09` became `needs_review/high`; `tc_04` stayed `rejected/high`). Prompt text alone could not force a
   tool call.
 
 ## `full_v3` — the regression
@@ -39,10 +43,16 @@ prompt and harness changes are described here exactly as they were made.
   allow at most two blocks per case.
 - Added a `DECISION CALIBRATION` section to the prompt (`needs_review`/medium vs.
   `rejected`/high).
-- Result: **2/10, 10 guardrail stops, 0.6 s**. The gate blocked, re-prompted and
-  spent the 5-step budget before a decision was produced; every case fell through
-  to `needs_review/high`. Two cases "passed" only because that fallback matched
-  their decision label.
+- Result: **2/10, 10 guardrail stops, 0.6 s**. The recorded run
+  (`full_v3_20261205T171121`) never reached the gate: every case's first Ollama
+  call failed with `HTTPError: 500`, so the error branch returned the safe
+  fallback `needs_review/high`. Two cases "passed" only because that fallback
+  matched their decision label.
+- The gate itself is visible in the earlier 8-case attempt
+  (`full_v3_20261205T164126`, no summary): `tc_07` logs a `system_guard` /
+  `required_tool_guard` event (`missing_required_tool_lookup`), then
+  `lookup_policy`, then an answer at step 4 of 5. No recorded run logged a
+  `guardrail_stop` from the gate itself.
 
 ## `full_v4` — deterministic step-0 pre-fetch
 
