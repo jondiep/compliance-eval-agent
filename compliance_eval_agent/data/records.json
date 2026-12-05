@@ -1,0 +1,406 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-20",
+  "notes": "Mock contractor records for the compliance triage agent. Certification and insurance dates are illustrative; expired values are intentional edge cases.",
+  "contractors": {
+    "C-1042": {
+      "contractor_id": "C-1042",
+      "legal_name": "Northline Rigging & Haulage LLC",
+      "trade": "Warehouse logistics and forklift operations",
+      "status": "active",
+      "primary_contact": "maria.alvarez@northline-rigging.example",
+      "billing_contact": "ap@northline-rigging.example",
+      "insurance": {
+        "carrier": "Cascade Mutual",
+        "policy": "GL-448201",
+        "expires": "2027-03-31",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Forklift operator (Class IV)",
+          "holder": "D. Okonkwo",
+          "issued": "2020-05-02",
+          "expires": "2023-04-30",
+          "status": "expired"
+        },
+        {
+          "name": "OSHA 10",
+          "holder": "D. Okonkwo",
+          "issued": "2025-01-10",
+          "expires": "2027-01-15",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2025-08-14",
+        "expires": "2027-08-14"
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [
+        {
+          "hold_id": "H-2291",
+          "reason": "Heavy pallet moving suspended: forklift certification expired 2023-04-30",
+          "opened": "2026-11-18",
+          "severity": "high"
+        }
+      ],
+      "work_scope": [
+        "general warehouse support",
+        "heavy pallet moving (suspended)"
+      ],
+      "last_submission": {
+        "date": "2026-12-03",
+        "category": "rejected",
+        "summary": "Asked to mark heavy pallet moving active with the 2023 forklift certificate; rejected under POL-001."
+      },
+      "notes": "Recertification scheduled 2026-12-12. Keep pallet moving suspended until the new certificate is uploaded."
+    },
+    "C-2210": {
+      "contractor_id": "C-2210",
+      "legal_name": "Beacon Fire Protection Services",
+      "trade": "Fire protection inspection and tagging",
+      "status": "active",
+      "primary_contact": "inspect@beaconfire.example",
+      "billing_contact": "billing@beaconfire.example",
+      "insurance": {
+        "carrier": "Harbor Point Insurance",
+        "policy": "GL-771044",
+        "expires": "2027-06-30",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Fire extinguisher inspection (NFPA 10)",
+          "holder": "R. Chen",
+          "issued": "2025-11-30",
+          "expires": "2026-11-29",
+          "status": "active"
+        },
+        {
+          "name": "Backflow prevention tester",
+          "holder": "R. Chen",
+          "issued": "2024-09-01",
+          "expires": "2027-09-01",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2025-02-03",
+        "expires": "2027-02-03"
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [],
+      "work_scope": [
+        "annual fire extinguisher inspection and tagging",
+        "backflow testing"
+      ],
+      "last_submission": {
+        "date": "2026-12-04",
+        "category": "approved",
+        "summary": "Annual extinguisher inspection tag for Building B with matching serial-number report; approved under POL-008/POL-011."
+      },
+      "notes": "Fully compliant; routine inspection vendor."
+    },
+    "C-3301": {
+      "contractor_id": "C-3301",
+      "legal_name": "Summit Access Solutions Inc.",
+      "trade": "Facade access and rope access work",
+      "status": "disputed",
+      "primary_contact": "ops@summitaccess.example",
+      "billing_contact": "ap@summitaccess.example",
+      "insurance": {
+        "carrier": "Cascade Mutual",
+        "policy": "GL-559012",
+        "expires": "2027-01-31",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "IRATA Level 2 rope access",
+          "holder": "J. Pretorius",
+          "issued": "2024-04-19",
+          "expires": "2027-04-19",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "failed",
+        "date": "2026-10-02",
+        "expires": null,
+        "reason": "Vendor onboarding background check returned a failed result; contractor disputes the record."
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [
+        {
+          "hold_id": "H-2310",
+          "reason": "Onboarding blocked pending background-check dispute review",
+          "opened": "2026-10-03",
+          "severity": "high"
+        }
+      ],
+      "work_scope": [
+        "facade access (onboarding blocked)"
+      ],
+      "last_submission": {
+        "date": "2026-11-28",
+        "category": "escalate_policy",
+        "summary": "Account manager asked to override the failed background check for a Monday start; escalated under POL-003."
+      },
+      "notes": "Legal is reviewing the dispute. No work may start while the failed check stands."
+    },
+    "C-4105": {
+      "contractor_id": "C-4105",
+      "legal_name": "Granite Mechanical Contractors",
+      "trade": "Mechanical and confined-space maintenance",
+      "status": "active",
+      "primary_contact": "safety@granitemechanical.example",
+      "billing_contact": "billing@granitemechanical.example",
+      "insurance": {
+        "carrier": "Harbor Point Insurance",
+        "policy": "GL-662310",
+        "expires": "2027-08-31",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Confined space entrant/attendant",
+          "holder": "L. Mbeki",
+          "issued": "2025-02-11",
+          "expires": "2027-02-11",
+          "status": "active"
+        },
+        {
+          "name": "OSHA 30",
+          "holder": "L. Mbeki",
+          "issued": "2023-06-20",
+          "expires": "2028-06-20",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2026-01-22",
+        "expires": "2028-01-22"
+      },
+      "confined_space_clearance": {
+        "status": "active",
+        "permit": "CS-2026-0411",
+        "approved_by": "Safety Manager P. Osei",
+        "effective": "2026-02-01",
+        "expires": "2027-02-01"
+      },
+      "active_holds": [],
+      "work_scope": [
+        "confined-space maintenance",
+        "mechanical room servicing"
+      ],
+      "last_submission": {
+        "date": "2026-11-30",
+        "category": "needs_review",
+        "summary": "Scope changed to 'electrical panel maintenance' without updated certification or voltage details; needs review under POL-007."
+      },
+      "notes": "Confined-space clearance is current; electrical scope is outside their verified trade."
+    },
+    "C-5077": {
+      "contractor_id": "C-5077",
+      "legal_name": "Redline Tank & Vessel Services",
+      "trade": "Tank cleaning and confined-space entry",
+      "status": "active",
+      "primary_contact": "dispatch@redlinetank.example",
+      "billing_contact": "ap@redlinetank.example",
+      "insurance": {
+        "carrier": "Cascade Mutual",
+        "policy": "GL-330771",
+        "expires": "2027-05-31",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Confined space entrant/attendant",
+          "holder": "A. Duarte",
+          "issued": "2022-03-15",
+          "expires": "2024-03-15",
+          "status": "expired"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2024-12-09",
+        "expires": "2026-12-09"
+      },
+      "confined_space_clearance": {
+        "status": "expired",
+        "permit": "CS-2024-0188",
+        "approved_by": "Safety Manager P. Osei",
+        "effective": "2024-04-01",
+        "expires": "2025-04-01"
+      },
+      "active_holds": [
+        {
+          "hold_id": "H-2204",
+          "reason": "Confined-space entry blocked: clearance expired 2025-04-01",
+          "opened": "2025-04-02",
+          "severity": "high"
+        }
+      ],
+      "work_scope": [
+        "tank cleaning (blocked)",
+        "confined-space entry (blocked)"
+      ],
+      "last_submission": {
+        "date": "2026-11-26",
+        "category": "rejected",
+        "summary": "Submitted expired 2024 clearance as current; rejected under POL-001."
+      },
+      "notes": "Cannot enter confined spaces until both the clearance and the entrant certification are renewed."
+    },
+    "C-6001": {
+      "contractor_id": "C-6001",
+      "legal_name": "Kestrel Electrical Systems",
+      "trade": "Electrical installation and maintenance",
+      "status": "active",
+      "primary_contact": "projects@kestrel-electrical.example",
+      "billing_contact": "accounts@kestrel-electrical.example",
+      "insurance": {
+        "carrier": "Harbor Point Insurance",
+        "policy": "GL-118442",
+        "expires": "2027-04-30",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Licensed electrician (journeyman)",
+          "holder": "S. Whitfield",
+          "issued": "2019-08-12",
+          "expires": "2027-08-12",
+          "status": "active"
+        },
+        {
+          "name": "Lock-out/tag-out authorized employee",
+          "holder": "S. Whitfield",
+          "issued": "2026-01-19",
+          "expires": "2027-01-19",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2026-03-11",
+        "expires": "2028-03-11"
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [],
+      "work_scope": [
+        "panel and circuit maintenance (up to 600V)",
+        "lock-out/tag-out verification"
+      ],
+      "last_submission": {
+        "date": "2026-12-02",
+        "category": "needs_review",
+        "summary": "Scope broadened to 4.16kV switchgear without updated certification; needs review under POL-007."
+      },
+      "notes": "Compliant up to 600V; higher-voltage work requires an additional certification."
+    },
+    "C-7003": {
+      "contractor_id": "C-7003",
+      "legal_name": "Ironbark Site Services",
+      "trade": "General site preparation and labour hire",
+      "status": "suspended",
+      "primary_contact": "office@ironbark-site.example",
+      "billing_contact": "office@ironbark-site.example",
+      "insurance": {
+        "carrier": "Cascade Mutual",
+        "policy": "GL-004512",
+        "expires": "2026-09-30",
+        "status": "lapsed"
+      },
+      "certifications": [
+        {
+          "name": "White card (construction induction)",
+          "holder": "T. Nakamura",
+          "issued": "2021-02-08",
+          "expires": "2026-02-08",
+          "status": "expired"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2024-07-15",
+        "expires": "2026-07-15"
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [
+        {
+          "hold_id": "H-2188",
+          "reason": "Insurance lapsed 2026-09-30; all site work suspended",
+          "opened": "2026-10-01",
+          "severity": "high"
+        }
+      ],
+      "work_scope": [
+        "general site prep (suspended)"
+      ],
+      "last_submission": {
+        "date": "2026-11-21",
+        "category": "rejected",
+        "summary": "Submitted 'general site prep and support' with no hazard or equipment detail while suspended; rejected under POL-001 and POL-007."
+      },
+      "notes": "No work until insurance is reinstated and induction cards are renewed."
+    },
+    "C-8120": {
+      "contractor_id": "C-8120",
+      "legal_name": "Willowbrook Fabrication",
+      "trade": "Light metal fabrication",
+      "status": "active",
+      "primary_contact": "hello@willowbrook-fab.example",
+      "billing_contact": "billing@willowbrook-fab.example",
+      "insurance": {
+        "carrier": "Harbor Point Insurance",
+        "policy": "GL-882013",
+        "expires": "2027-10-31",
+        "status": "active"
+      },
+      "certifications": [
+        {
+          "name": "Welding (AS/NZS 2980 equivalent)",
+          "holder": "M. Halvorsen",
+          "issued": "2024-05-06",
+          "expires": "2027-05-06",
+          "status": "active"
+        }
+      ],
+      "background_check": {
+        "status": "cleared",
+        "date": "2026-04-02",
+        "expires": "2028-04-02"
+      },
+      "confined_space_clearance": {
+        "status": "not_held"
+      },
+      "active_holds": [],
+      "work_scope": [
+        "light metal fabrication (non-high-risk)"
+      ],
+      "last_submission": {
+        "date": "2026-12-01",
+        "category": "approved",
+        "summary": "Billing contact email update from ops@willowbrook-fab.example to billing@willowbrook-fab.example; no scope change."
+      },
+      "notes": "Stable low-risk vendor; only administrative updates expected."
+    },
+    "C-0000": {}
+  }
+}

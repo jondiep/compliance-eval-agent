@@ -1,0 +1,22 @@
+# virtualenv / tooling
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# local secrets and model config
+.env
+.env.*
+*.local
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Freebuff project marker
+.freebuff/
