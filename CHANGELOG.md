@@ -73,6 +73,20 @@ prompt and harness changes are described here exactly as they were made.
 - Result: **10/10**, decision 1.000, risk 1.000, zero critical failures, zero
   trajectory failures, zero guardrail stops, 401.3 s.
 
+## Post-`full_v5` measurement
+
+- `full_v5_judged` — the same 10/10 with the local 1-5 judge enabled: mean **4.5**, scores
+  `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]`.
+- `full_v5_seed1` … `full_v5_seed3` — three repeat runs, each **10/10**, decision and risk 1.000, no
+  critical, trajectory or guardrail-stop failures (pass-count range 10-10). The runner uses
+  `temperature: 0` and exposes no sampling seed, so these measure repeat variance, not a distribution
+  over seeds.
+- New residual the judge exposed: `tc_07`'s pre-fetch query `harness fall-protection` matched zero rules
+  because the submission says "strap fraying noticed" while `_POLICY_TOPIC_TERMS` only contains `frayed`.
+  The decision stayed correct (`rejected/high`) and the judgement cited only `input`, but the rationale
+  named a "contradiction rule" no tool returned, so the judge scored it 3/5. Not fixed here: changing
+  the topic list changes `agent.py` behaviour and needs its own measured run.
+
 ## Known residuals at `full_v5`
 
 - `tc_06`'s rationale names `POL-005`, which `lookup_policy` did not return;

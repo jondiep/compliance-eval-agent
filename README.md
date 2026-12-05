@@ -4,8 +4,14 @@ A local contractor-compliance triage agent with a measured evaluation loop: a bo
 agent over a policy manual, a deterministic rubric, JSONL traces, and five iterations of prompt and
 harness changes rated on the same 10-case suite.
 
+[![tests](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml)
+
 **Final run `full_v5`: 10/10 cases passed, 1.000 decision accuracy, 1.000 risk accuracy, zero
 critical failures, zero trajectory failures, zero guardrail stops.**
+
+Repo: <https://github.com/jondiep/compliance-eval-agent> · history is one commit per iteration, and
+[`CHANGELOG.md`](CHANGELOG.md) documents each change (source snapshots before `full_v5` were not
+preserved, so the source here is the final state).
 
 | Run | Change | Passed | Decision | Risk | Trajectory failures | Guardrail stops |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -21,10 +27,29 @@ the negotiation and pre-fetching the evidence deterministically. The full write-
 generated case studies, is
 [`compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
 
+### Repeatability and the judge
+
+| Run | Passed | Decision | Risk | Traj. fail | Stops | Judge mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| `full_v5` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_judged` | 10/10 | 1.000 | 1.000 | 0 | 0 | **4.5** |
+| `full_v5_seed1` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_seed2` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_seed3` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+
+Four post-`v5` runs reproduced 10/10 (range 10-10, decision and risk 1.000). The runner sets
+`temperature: 0` and exposes no sampling seed, so these are repeat runs, not a sampling distribution —
+stated rather than dressed up.
+
+The judge (1-5) scored `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]`. Both 3s are the rationale defects below:
+`tc_04` applies the expired-credential rule to a missing-certification case, and `tc_07` invokes a
+"contradiction rule" that its tool call never returned.
+
 ## Quickstart
 
 ```bash
-ollama pull qwen3:8b                       # local model, no API key
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 48 tests, no model needed
+ollama pull qwen3:8b                                          # local model, no API key
 cd compliance_eval_agent
 python3 run_tests.py --run-name full_v5      # 10 cases, writes results/<run>_<ts>.jsonl + summary
 ```
@@ -80,16 +105,33 @@ call, so the evaluation can tell who did what.
 
 - 10 cases, one per slice: a single flip moves a slice between 0.0 and 1.0. This is a small-sample
   result, not a generalisation.
-- The headline run uses no judge model; it grades with deterministic checks only.
-- One model, one machine, `temperature: 0`, no repeated seeds, so variance is unmeasured.
+- The headline run grades with deterministic checks only; the judged run adds a local 1-5 score (mean 4.5).
+- Repeats agree (four extra runs, all 10/10), but `temperature: 0` and no seed flag mean this is not a
+  sampling distribution: one model, one machine and 10 cases still bound the claim.
 - The missing-info calibration is audited, not correct by construction: it keys off literal terms and logs
   a `system_guard` event for every override.
-- Known residuals in `full_v5`: `tc_06` cites `POL-005` in prose where the tool returned `POL-008`, and
-  the `tc_04` rationale still says "active safety violation" while the calibrated decision is
-  `needs_review`. Both are described in the case study.
+- Known residuals in `full_v5`: `tc_06` cites `POL-005` in prose where the tool returned `POL-008`; the
+  `tc_04` rationale says "active safety violation" while the calibrated decision is `needs_review`; and
+  `tc_07`'s pre-fetch query (`harness fall-protection`) matched no rule because the submission says
+  "fraying" while the topic list only has "frayed", so its rationale names a rule it never saw. All three
+  are described in the case study.
+
+## Tests and CI
+
+The grader is the product, so it is tested like one: 48 deterministic `unittest` cases cover citation
+grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema and the step
+budget. They use only the stdlib and never call a model:
+
+```bash
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 48 tests, ~0.01 s
+```
+
+`.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.11 and
+3.13. No Ollama and no model downloads in CI, so grading the grader stays fast and hermetic.
 
 ## Status
 
 Pass 1 (agent, tools, data, traces), Pass 2 (rubric, runner, trace viewer, comparator, case-study
-generator) and five measured iterations are complete. The next step is not a bigger prompt: it is
-repeated seeds for variance, a judged run for rationale quality, and fixing the two residuals above.
+generator), the portfolio layer (README, CHANGELOG, LICENSE, tests, CI) and five measured iterations are
+complete. Known next step: repeated runs for variance and a judged run for rationale quality (the two
+residuals above are documented, not hidden).

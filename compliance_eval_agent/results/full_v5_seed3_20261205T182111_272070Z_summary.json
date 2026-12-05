@@ -1,0 +1,73 @@
+{
+  "run_name": "full_v5_seed3",
+  "model": "qwen3:8b",
+  "max_steps": 5,
+  "use_judge": false,
+  "started_at": "2026-12-05T18:21:11.272Z",
+  "finished_at": "2026-12-05T18:28:01.666Z",
+  "errors": 0,
+  "results_path": "/Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/full_v5_seed3_20261205T182111_272070Z.jsonl",
+  "cases": 10,
+  "passed": 10,
+  "pass_rate": 1.0,
+  "decision_accuracy": 1.0,
+  "risk_accuracy": 1.0,
+  "critical_failures": 0,
+  "contract_failures": 0,
+  "trajectory_failures": 0,
+  "guardrail_stops": 0,
+  "mean_judge_score": null,
+  "judge_scores": [],
+  "slices": {
+    "ambiguous_missing_info": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "ambiguous_vague_scope": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "clear_happy_path": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "clear_rejection": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "edge_case_low_risk_update": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "hallucination_trap": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "multi_intent_mixed": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "partial_contradictory_input": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "policy_escalation": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    },
+    "policy_escalation_conflict": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    }
+  }
+}

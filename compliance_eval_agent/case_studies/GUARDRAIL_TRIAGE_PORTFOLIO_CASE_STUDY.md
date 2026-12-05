@@ -127,6 +127,36 @@ The prompt's decision calibration was sharpened to draw that line explicitly:
 trajectory 0 failures, 0 guardrail stops. No regression on `tc_04`, `tc_02`, `tc_07` or the admin
 updates: the calibration now routes requests to a human instead of quietly rejecting or approving them.
 
+## Repeatability and the judge
+
+| Run | Passed | Decision | Risk | Traj. fail | Stops | Judge mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| `full_v5` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_judged` | 10/10 | 1.000 | 1.000 | 0 | 0 | **4.5** |
+| `full_v5_seed1` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_seed2` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+| `full_v5_seed3` | 10/10 | 1.000 | 1.000 | 0 | 0 | not run |
+
+Four post-`v5` runs reproduced the result exactly: pass counts `[10, 10, 10, 10]`, decision and risk
+1.000, no critical, trajectory or guardrail-stop failures. The runner uses `temperature: 0` and has no
+sampling-seed flag, so this measures repeat variance only. It answers "would it run again the same?" and
+it does not answer "what is the distribution over seeds?".
+
+The local judge scored the ten rationales `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]` (mean 4.5), and both 3s
+point at real prose defects that the deterministic rubric cannot see:
+
+- `tc_04` (3): the rationale applies `POL-001` (expired credentials) to a *missing* certification, and
+  calls the gap "an active safety violation". The corrected decision is right; the stated reason is not.
+- `tc_07` (3): the pre-flight query resolved to `harness fall-protection`, which returned
+  `match_count: 0`. The model still rejected correctly (the checklist contradicts the frayed strap), but
+  the rationale then invoked a "contradiction rule" that no tool call had returned, and cited only
+  `input`. The cause is in my own extractor: the submission says "strap fraying noticed" while
+  `_POLICY_TOPIC_TERMS` contains `frayed`, so the topic term never fired and `POL-006` was never
+  retrieved.
+
+The judge is the local Ollama 1-5 rubric of rationale clarity and policy grounding; it is not a hosted
+judge, and a 3 here is a claim about wording, not about the decision.
+
 ## Case evidence
 
 ### `tc_06` — the boundary case that needed a prompt, not code
@@ -193,13 +223,15 @@ the suite runs on a bare interpreter. Compare runs with `compare_runs.py`; rende
 - 10 cases and 10 slices: one case per slice, so a single flip moves a slice from 0.0 to 1.0. The 10/10
   is a small-sample result, not a generalisation.
 - No judge model in the headline run (`use_judge=false`); rationale quality is not scored there.
-- One model, one machine, one temperature (`temperature: 0`), no repeated seeds, so variance is unmeasured.
+- One model, one machine, one temperature (`temperature: 0`), no sampling seed: four repeat runs agree
+  (10/10) but the distribution over seeds is unmeasured.
 - The calibration keys off literal terms and can misread a missing word that appears in a different
   context. It is audited, not correct by construction.
 - Pre-flight topics are keyword-extracted, not semantic; `tc_04` matched only `POL-001`, which happened
   to be enough, but a different wording could weaken the evidence.
-- The v5 rationale defects above (fabricated `POL-005` prose in `tc_06`, "active safety violation"
-  wording in `tc_04`) are still in the traces.
+- The rationale defects above (`POL-005` prose in `tc_06`, "active safety violation" wording in
+  `tc_04`, and the ungrounded "contradiction rule" in `tc_07`) are still in the traces. The judge
+  found the `tc_07` and `tc_04` ones at 3/5; the deterministic rubric still passes all three.
 
 **Bottom line:** a small model reached 10/10 on a narrow but adversarial slice once the harness stopped
 fighting it and the prompt drew the `escalate_policy` boundary. The 2/10 regression in the middle is the
