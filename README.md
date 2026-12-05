@@ -13,13 +13,13 @@ Repo: <https://github.com/jondiep/compliance-eval-agent> · history is one commi
 [`CHANGELOG.md`](CHANGELOG.md) documents each change (source snapshots before `full_v5` were not
 preserved, so the source here is the final state).
 
-| Run | Change | Passed | Decision | Risk | Trajectory failures | Guardrail stops |
-| --- | --- | --- | --- | --- | --- | --- |
-| `full_v1` | Baseline | 9/10 | 0.900 | 0.900 | 4 | 0 |
-| `full_v2` | Stricter compliance prompt | 9/10 | 0.900 | 0.800 | 6 | 0 |
-| `full_v3` | Loop gate (run hit an Ollama 500) | 2/10 | 0.200 | 0.600 | 8 | **10** |
-| `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 |
-| **`full_v5`** | **Sharpened `escalate_policy` / `rejected` boundary** | **10/10** | **1.000** | **1.000** | **0** | **0** |
+| Run | Change | Passed | Decision | Risk | Trajectory failures | Guardrail stops | Runtime |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `full_v1` | Baseline | 9/10 | 0.900 | 0.900 | 4 | 0 | 1,034.1 s |
+| `full_v2` | Stricter compliance prompt | 9/10 | 0.900 | 0.800 | 6 | 0 | 661.1 s |
+| `full_v3` | Loop gate (run hit an Ollama 500) | 2/10 | 0.200 | 0.600 | 8 | **10** | 0.6 s |
+| `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 | 710.8 s |
+| **`full_v5`** | **Sharpened `escalate_policy` / `rejected` boundary** | **10/10** | **1.000** | **1.000** | **0** | **0** | 401.3 s |
 
 The interesting run is `full_v3`: it reads as one guardrail taking the suite from 9/10 to 2/10 in 0.6
 seconds, but its traces show every Ollama call failing with `HTTPError: 500` and the agent falling back
@@ -58,7 +58,8 @@ asciinema play compliance_eval_agent/case_studies/demo.cast   # or upload the fi
 [`case_studies/demo.txt`](compliance_eval_agent/case_studies/demo.txt) is the same session as plain text if
 you would rather read it than play it.
 
-1. `run_tests.py --case-id tc_06` → `pass=yes dec=escalate_policy/high exp=escalate_policy/high steps=1`.
+1. `run_tests.py --case-id tc_06 --run-name demo` → `pass=yes dec=escalate_policy/high
+   exp=escalate_policy/high steps=1`.
 2. `view_traces.py --run demo --case tc_06` → the pre-flight `lookup_policy` at step 0, then the model's
    `final_answer`.
 3. `compare_runs.py` (v4 → v5) → `tc_06` goes `rejected/high` → `escalate_policy/high`, `False->True`,
@@ -66,6 +67,9 @@ you would rather read it than play it.
 
 It is 30 s rather than 60-90 because the ~48 s model call is compressed by a 1.5 s idle-time limit; the
 cast still carries the real timing and plays back correctly.
+
+The three commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record the cast with
+`asciinema rec -c "bash compliance_eval_agent/case_studies/demo.sh" compliance_eval_agent/case_studies/demo.cast`.
 
 ## Quickstart
 
@@ -127,6 +131,8 @@ call, so the evaluation can tell who did what.
 
 - 10 cases, one per slice: a single flip moves a slice between 0.0 and 1.0. This is a small-sample
   result, not a generalisation.
+- `v2`'s risk drop to 0.800 is `tc_09` (`needs_review/high`); `tc_04` stayed `rejected/high` from v1
+  through v3, and the v4 calibration is what fixed it.
 - The headline run grades with deterministic checks only; the judged run adds a local 1-5 score (mean 4.5).
 - Repeats agree (four extra runs, all 10/10), but `temperature: 0` and no seed flag mean this is not a
   sampling distribution: one model, one machine and 10 cases still bound the claim.

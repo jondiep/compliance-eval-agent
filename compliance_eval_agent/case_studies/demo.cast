@@ -1,4 +1,4 @@
-{"version":3,"term":{"cols":130,"rows":35},"timestamp":1796495835,"idle_time_limit":1.5,"command":"bash /tmp/demo.sh","env":{"SHELL":"/bin/zsh"}}
+{"version":3,"term":{"cols":130,"rows":35},"timestamp":1796495835,"idle_time_limit":1.5,"command":"bash compliance_eval_agent/case_studies/demo.sh","env":{"SHELL":"/bin/zsh"}}
 [0.004, "o", "\r\n\u001b[1m1/3  run the agent on tc_06: a typo fix bundled with a backdated clearance\u001b[0m\r\n"]
 [29.557, "o", "[tc_06] pass=yes dec=escalate_policy/high exp=escalate_policy/high crit=no  traj=yes steps=1\r\n"]
 [0.000, "o", "\r\nsummary: passed 1/1 (decision acc 1.00, risk acc 1.00); critical 0, contract 0, trajectory 0, guardrails 0; judge mean None; 29.5s\r\nresults: /Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/demo_20261205T183715_593370Z.jsonl\r\nsummary: /Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/demo_20261205T183715_593370Z_summary.json\r\n"]

@@ -235,7 +235,8 @@ python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z
 Requires Python 3.9+, no third-party packages, and Ollama on `http://localhost:11434` with `qwen3:8b`
 pulled (`ollama pull qwen3:8b`). The HTTP helper falls back from `httpx` to `requests` to `urllib`, so
 the suite runs on a bare interpreter. Compare runs with `compare_runs.py`; render a trace timeline with
-`view_traces.py`.
+`view_traces.py`. `case_studies/demo.sh` runs the three commands recorded in `case_studies/demo.cast`
+(`asciinema play`); re-record with `asciinema rec -c "bash case_studies/demo.sh" case_studies/demo.cast`.
 
 ## Limitations
 
