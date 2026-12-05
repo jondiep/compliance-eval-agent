@@ -1,9 +1,10 @@
 # Changelog
 
-Five measured iterations of the same 10-case suite, each with its `results/` and
-`traces/` evidence committed. Per-iteration source snapshots were **not**
-preserved, so the source in this repository is the final (`full_v5`) state; the
-prompt and harness changes are described here as they were made.
+Five measured iterations of the same 10-case suite, plus one clean re-run of
+`full_v3` after its first attempt was lost to an Ollama HTTP 500. Each run's
+`results/` and `traces/` evidence is committed. Per-iteration source snapshots
+were **not** preserved, so the source in this repository is the final (`full_v5`)
+state; the prompt and harness changes are described here as they were made.
 
 Correction: the `full_v3` account below was rewritten after re-reading its traces. The recorded run
 never reached the gate; every Ollama call failed with `HTTPError: 500` and the agent fell back.
@@ -13,8 +14,13 @@ never reached the gate; every Ollama call failed with `HTTPError: 500` and the a
 | `full_v1` | Baseline agent, tools, manual, dataset | 9/10 | 0.900 | 0.900 | 4 | 0 | 1,034.1 s |
 | `full_v2` | Strict-compliance system prompt | 9/10 | 0.900 | 0.800 | 6 | 0 | 661.1 s |
 | `full_v3` | Pre-decision tool gate (regression) | 2/10 | 0.200 | 0.600 | 8 | 10 | 0.6 s |
+| `full_v3_clean` | The same gate, re-run with a working model | 9/10 | 0.900 | 1.000 | 5 | 1 | 2,139.8 s* |
 | `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 | 710.8 s |
 | `full_v5` | Sharpened `escalate_policy` / `rejected` boundary | **10/10** | **1.000** | **1.000** | **0** | **0** | 401.3 s |
+
+\* `full_v3_clean`'s 2,139.8 s is the runner's measured time; the summary's `started_at`/`finished_at`
+window is 52m25s, 16.8 minutes longer, because the machine slept mid-run (the session disconnected during
+it).
 
 ## `full_v1` — baseline
 
@@ -53,6 +59,30 @@ never reached the gate; every Ollama call failed with `HTTPError: 500` and the a
   `required_tool_guard` event (`missing_required_tool_lookup`), then
   `lookup_policy`, then an answer at step 4 of 5. No recorded run logged a
   `guardrail_stop` from the gate itself.
+
+## `full_v3_clean` — the gate, measured without the outage
+
+- Cause of the re-run: `full_v3`'s stops were an Ollama failure, so its 2/10
+  measures the fallback, not the gate. The v3 source snapshot was not preserved,
+  so the gate (block until `lookup_policy` ran, at most twice, logging
+  `required_tool_guard`) was rebuilt temporarily on the v5 source. `agent.py` was
+  restored byte-for-byte after the run: `git diff compliance_eval_agent/agent.py`
+  is empty.
+- Command: `run_tests.py --run-name full_v3_clean --model qwen3:8b --max-steps 5`.
+- Result: **9/10, decision 0.900, risk 1.000, critical 0, contract 0, trajectory
+  5, guardrail stops 1, 2,139.8 s**. The gate fired once at step 1 in 8 of 10
+  cases; `tc_06` and `tc_10` looked up on their own at step 1 (2 steps), the other
+  eight took 3 steps, and no case reached the 5-step budget.
+- Cost: 28 model-side calls against v5's 10 and 2,139.8 s against 401.3 s (5.3x).
+  The blocked answers alone account for 648.8 s of gate latency. Five cases cite a
+  rule ID their lookup did not return (`tc_01` POL-003, `tc_04` POL-004, `tc_05`
+  POL-009, `tc_06` POL-010, `tc_09` POL-002).
+- The single stop is `tc_07`: its post-lookup call timed out (`timeout: timed
+  out`), so the safe fallback returned `needs_review/high` against the label
+  `rejected/high`, and that is the only failed case.
+- Read plainly: the gate bought no correct decision over v4 (9/10) and scored
+  worse than v5 (10/10 at one call per case), while making the suite slower and
+  more fragile.
 
 ## `full_v4` — deterministic step-0 pre-fetch
 

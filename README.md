@@ -1,8 +1,9 @@
 # Compliance Eval Agent
 
 A local contractor-compliance triage agent with a measured evaluation loop: a bounded tool-calling
-agent over a policy manual, a deterministic rubric, JSONL traces, and five iterations of prompt and
-harness changes rated on the same 10-case suite.
+agent over a policy manual, a deterministic rubric, JSONL traces, five iterations of prompt and harness
+changes rated on the same 10-case suite, and one clean re-measurement of the v3 gate after its first run was
+lost to an Ollama HTTP 500.
 
 [![tests](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml)
 
@@ -18,14 +19,22 @@ preserved, so the source here is the final state).
 | `full_v1` | Baseline | 9/10 | 0.900 | 0.900 | 4 | 0 | 1,034.1 s |
 | `full_v2` | Stricter compliance prompt | 9/10 | 0.900 | 0.800 | 6 | 0 | 661.1 s |
 | `full_v3` | Loop gate (run hit an Ollama 500) | 2/10 | 0.200 | 0.600 | 8 | **10** | 0.6 s |
+| `full_v3_clean` | The same gate, re-run with a working model | 9/10 | 0.900 | 1.000 | 5 | 1 | 2,139.8 s* |
 | `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 | 710.8 s |
 | **`full_v5`** | **Sharpened `escalate_policy` / `rejected` boundary** | **10/10** | **1.000** | **1.000** | **0** | **0** | 401.3 s |
 
+\* `full_v3_clean`'s 2,139.8 s is what the runner measured. The summary's own `started_at`/`finished_at`
+window is 52m25s, 16.8 minutes longer, because the machine slept mid-run (the session disconnected during
+it), so the wall clock and the measured timer disagree.
+
 The interesting run is `full_v3`: it reads as one guardrail taking the suite from 9/10 to 2/10 in 0.6
 seconds, but its traces show every Ollama call failing with `HTTPError: 500` and the agent falling back
-to `needs_review/high` on each case; an earlier 8-case attempt shows the actual gate (one
-`required_tool_guard` block, then a lookup, then an answer at step 4 of 5). The fix was not a better
-guardrail; it was removing the negotiation and pre-fetching the evidence deterministically. The full write-up, including both
+to `needs_review/high` on each case. So `full_v3_clean` re-runs the gate against a working model, and the
+cost is plain: 8 of the 10 cases were blocked once at step 1, the suite made 28 model-side calls instead of
+10, took 2,139.8 s instead of 401.3 s, produced 5 ungrounded citations, and finished 9/10 after one
+blocked case's follow-up call timed out and fell back. The gate added no correct decision over v4 (9/10)
+and scored worse than v5 (10/10, one call per case). The fix was not a better guardrail; it was removing
+the negotiation and pre-fetching the evidence deterministically. The full write-up, including both
 generated case studies, is
 [`compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
 
@@ -133,6 +142,13 @@ call, so the evaluation can tell who did what.
   result, not a generalisation.
 - `v2`'s risk drop to 0.800 is `tc_09` (`needs_review/high`); `tc_04` stayed `rejected/high` from v1
   through v3, and the v4 calibration is what fixed it.
+- `full_v3_clean` re-measures the v3 gate because the first run was an Ollama outage, not the gate. The v3
+  source snapshot was not preserved, so the gate was rebuilt temporarily on the v5 source, and `agent.py`
+  was restored byte-for-byte afterwards (`git diff` empty). It is the gate on the final prompt, not the
+  whole v3 file.
+- In `full_v3_clean` the blocked answer's latency is logged on the gate event: 648.8 s of the 2,139.8 s
+  (10.8 min) is waiting on answers the gate rejected. The single stop is a follow-up Ollama timeout on
+  `tc_07`, not the gate itself.
 - The headline run grades with deterministic checks only; the judged run adds a local 1-5 score (mean 4.5).
 - Repeats agree (four extra runs, all 10/10), but `temperature: 0` and no seed flag mean this is not a
   sampling distribution: one model, one machine and 10 cases still bound the claim.

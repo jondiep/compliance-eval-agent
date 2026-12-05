@@ -47,19 +47,21 @@ Every trace line has the same fixed schema: `run_id`, `case_id`, `step_index`, `
 `guardrail_stop`. That schema is what makes each iteration auditable: a harness decision is visibly a
 different actor from the model's, never blended into it.
 
-## The benchmark: five runs
+## The benchmark: five iterations and one re-measurement
 
 | Run | Change | Passed | Decision | Risk | Critical | Contract | Trajectory | Guardrail stops | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `full_v1` | Baseline prompt and loop | 9/10 (0.900) | 0.900 | 0.900 | 0 | 0 | 4 | 0 | 1,034.1 s |
 | `full_v2` | Strict-compliance prompt rewrite | 9/10 (0.900) | 0.900 | 0.800 | 0 | 0 | 6 | 0 | 661.1 s |
 | `full_v3` | Pre-decision tool gate (run hit an Ollama 500) | 2/10 (0.200) | 0.200 | 0.600 | 0 | 0 | 8 | **10** | 0.6 s |
+| `full_v3_clean` | The same gate, re-run with a working model | 9/10 (0.900) | 0.900 | 1.000 | 0 | 0 | 5 | 1 | 2,139.8 s* |
 | `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 (0.900) | 0.900 | 1.000 | 0 | 0 | 0 | 0 | 710.8 s |
 | `full_v5` | Sharpened `escalate_policy` / `rejected` boundary | **10/10 (1.000)** | **1.000** | **1.000** | **0** | **0** | **0** | **0** | 401.3 s |
 
 Source files: `results/full_v*_summary.json` and `results/full_v*.jsonl` (untouched by this write-up).
 `results/` also holds the earlier 8-case `v3` attempt, `full_v3_20261205T164126_364109Z.jsonl`, which has
-no summary file.
+no summary file. * `full_v3_clean`'s 2,139.8 s is the runner's measured time; the summary's window is
+52m25s, 16.8 minutes longer, because the machine slept mid-run (the session disconnected during it).
 
 ### v1 — 9/10, and the real problem was invisible
 
@@ -105,6 +107,32 @@ The arithmetic is still unforgiving, just at a different address. The case budge
 with the model unreachable every case fell through to `needs_review/high`; two cases still "passed",
 because that fallback happened to be their label, and the risk level was wrong on both. A fallback and a
 gate wear the same aggregate numbers, and only the trace separates them.
+
+### v3 re-measured — the gate without the outage
+
+The first `v3` run was an outage, so it could not answer what the gate costs. `full_v3_clean` re-runs the
+same gate against a working model. The v3 source snapshot was not preserved, so the gate was rebuilt
+temporarily on the v5 source (block the final answer until `lookup_policy` runs, log `required_tool_guard`,
+at most twice), and `agent.py` was restored byte-for-byte afterwards (`git diff` empty).
+
+| Symptom | `full_v3` (outage) | `full_v3_clean` (gate) |
+| --- | --- | --- |
+| Passed | 2/10 | 9/10 |
+| Decision / risk | 0.200 / 0.600 | 0.900 / 1.000 |
+| Trajectory failures | 8 | 5 |
+| Guardrail stops | 10 | 1 |
+| Model-side calls | 0 (no answer) | 28 |
+| Runtime | 0.6 s | 2,139.8 s |
+
+Eight of the ten cases were blocked once at step 1. Two (`tc_06`, `tc_10`) looked up on their own and took
+2 steps; the other eight took 3. The blocked answers cost 648.8 s of the 2,139.8 s, and the single stop is
+`tc_07`'s post-lookup call timing out, which is also the only wrong case (`needs_review/high` against
+`rejected/high`).
+
+Against v4 (9/10, 710.8 s) the gate bought nothing; against v5 (10/10, 401.3 s) the suite is 5.3x slower,
+five ungrounded citations worse and one case worse. The measured lesson is not "the gate burned the budget
+until fallback". It is that the gate triples the calls whose failure can end a case, and the blocked
+answers are the most expensive calls in the suite.
 
 ### v4 — remove the negotiation, pre-fetch the evidence
 
@@ -219,8 +247,8 @@ a polished product.
 
 The split matters for the write-up: a harness that forces behaviour must be measured like a model, and
 v3 shows why. The run I first quoted as the gate burning the budget was the safe fallback under a model
-outage, with 10 stops and a 0.2 pass rate; the gate's own block is one `required_tool_guard` in an
-incomplete run.
+outage, with 10 stops and a 0.2 pass rate. The clean re-run measures the gate itself: 8 of 10 cases
+blocked once, 648.8 s of gate latency, 2,139.8 s against v5's 401.3 s, and 9/10 against v5's 10/10.
 
 ## Reproduce
 
@@ -256,5 +284,6 @@ the suite runs on a bare interpreter. Compare runs with `compare_runs.py`; rende
 **Bottom line:** a small model reached 10/10 on a narrow but adversarial slice once the harness stopped
 fighting it and the prompt drew the `escalate_policy` boundary. The 2/10 regression in the middle is the
 most useful artifact, for a different reason than I first wrote: it looked like a guardrail spending the
-budget, and the traces show a safety fallback under an outage. Either way the harness decided the score,
-not the model.
+budget, and the traces show a safety fallback under an outage. `full_v3_clean` then measures the gate itself:
+3x the calls, 5.3x the runtime and five ungrounded citations for no gain over v4. Either way the harness
+decided the score, not the model.
