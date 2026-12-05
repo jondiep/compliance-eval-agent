@@ -148,11 +148,11 @@ turn, `run_case` now:
 
 Result: **9/10, risk accuracy 1.000, zero trajectory failures, zero guardrail stops.**
 
-`tc_04` passed here, and the trace shows why the harness, not the prompt, was the fix: the model still
-answered `rejected/high`, and an audited post-decision calibration downgraded it to
-`needs_review/medium` with a `system_guard` event (`reason: missing_info_calibration`). The calibration
-only fires when the input and rationale report missing or unspecified detail and contain no hard-violation
-term; every override is a trace line, never a silent rewrite.
+`tc_04` passed here too, and its trace shows the harness doing the work: the model still answered
+`rejected/high`, and an audited post-decision calibration downgraded it to `needs_review/medium` with a
+`system_guard` event (`reason: missing_info_calibration`). The calibration only fires when the input and
+rationale report missing or unspecified detail and contain no hard-violation term; every override is a
+trace line, never a silent rewrite. (`v3_clean` had already got `tc_04` right in the model's own answer.)
 
 ### v5 — one last prompt fix, and zero regressions
 
@@ -227,7 +227,7 @@ Generated with the same script and `--case-id tc_04` → `case_studies/full_v5_t
 
 - Model output `rejected/high` with a rationale about missing certification and voltage.
 - `missing_info_guard` downgraded it to `needs_review/medium`, matching the label; 1 step used.
-- Latency note: the model step took 26.9 s and the pre-flight lookup 1.2 s. The whole suite took 6.7
+- Latency note: the model step took 26.9 s and the pre-flight lookup 1.2 ms. The whole suite took 6.7
   minutes because Ollama is slow on this machine, not because the agent loops.
 
 Residual: the model's rationale still says "constitute an active safety violation" while the decision is

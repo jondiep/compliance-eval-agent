@@ -144,8 +144,9 @@ call, so the evaluation can tell who did what.
 
 - 10 cases, one per slice: a single flip moves a slice between 0.0 and 1.0. This is a small-sample
   result, not a generalisation.
-- `v2`'s risk drop to 0.800 is `tc_09` (`needs_review/high`); `tc_04` stayed `rejected/high` from v1
-  through v3, and the v4 calibration is what fixed it.
+- `v2`'s risk drop to 0.800 is `tc_09` (`needs_review/high`); `tc_04` was `rejected/high` in `v1`
+  and `v2`, and it is `needs_review/medium` in every clean run since: `v3_clean` answers it directly,
+  while `v4` and `v5` reach it through the audited harness calibration.
 - `full_v3_clean` re-measures the v3 gate because the first run was an Ollama outage, not the gate. The v3
   source snapshot was not preserved, so the gate was rebuilt temporarily on the v5 source, and `agent.py`
   was restored byte-for-byte afterwards (`git diff` empty). It is the gate on the final prompt, not the
