@@ -58,7 +58,7 @@ The judge (1-5) scored `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]`. Both 3s are the rationa
 
 ## Demo
 
-A 30 s recording of the three claims, with real output:
+A 39 s recording of the four claims, with real output:
 
 ```bash
 asciinema play compliance_eval_agent/case_studies/demo.cast   # or upload the file to asciinema.org
@@ -68,16 +68,20 @@ asciinema play compliance_eval_agent/case_studies/demo.cast   # or upload the fi
 you would rather read it than play it.
 
 1. `run_tests.py --case-id tc_06 --run-name demo` → `pass=yes dec=escalate_policy/high
-   exp=escalate_policy/high steps=1`.
+   exp=escalate_policy/high steps=1`: one model call for the case.
 2. `view_traces.py --run demo --case tc_06` → the pre-flight `lookup_policy` at step 0, then the model's
    `final_answer`.
 3. `compare_runs.py` (v4 → v5) → `tc_06` goes `rejected/high` → `escalate_policy/high`, `False->True`,
    `improvements tc_06`, `regressions none`.
+4. `compare_runs.py` (v5 → full_v3_clean) → `tc_07` is `broke`, passed `10 -> 9`, trajectory `0 -> 5`,
+   stops `0 -> 1`; the same step prints the gate's cost (28 model calls against v5's 10, gate fired in
+   8 of 10 cases) and then renders `full_v3`'s trace, which is an outage (`HTTPError: 500`), not the
+   gate.
 
-It is 30 s rather than 60-90 because the ~48 s model call is compressed by a 1.5 s idle-time limit; the
-cast still carries the real timing and plays back correctly.
+It is 39 s rather than longer because the ~30 s model call in step 1 is compressed by a 1.5 s idle-time
+limit; the cast still carries the real timing and plays back correctly.
 
-The three commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record the cast with
+The four commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record the cast with
 `asciinema rec -c "bash compliance_eval_agent/case_studies/demo.sh" compliance_eval_agent/case_studies/demo.cast`.
 
 ## Quickstart

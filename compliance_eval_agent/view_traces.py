@@ -48,7 +48,12 @@ def find_trace(
     case_id: Optional[str] = None,
     traces_dir: Path | str = TRACES_DIR,
 ) -> Path:
-    """Pick the newest trace matching the run-name prefix and/or case id."""
+    """Pick the newest trace for a run and/or case id.
+
+    An exact run name wins over a longer name that starts with it, so
+    ``--run full_v5`` renders ``full_v5`` rather than ``full_v5_seed3``, and
+    ``--run full_v3`` renders the v3 run rather than ``full_v3_clean``.
+    """
     candidates = discover_traces(traces_dir, run_name)
     if case_id:
         candidates = [path for path in candidates if f"_{case_id}.jsonl" in path.name]
@@ -56,7 +61,18 @@ def find_trace(
         raise FileNotFoundError(
             f"no trace found in {Path(traces_dir)} for run={run_name!r} case={case_id!r}"
         )
-    return candidates[0]
+    exact = [path for path in candidates if _is_exact_run(path, run_name)]
+    return (exact or candidates)[0]
+
+
+def _is_exact_run(path: Path, run_name: Optional[str]) -> bool:
+    """True when the file is ``<run_name>_<timestamp>_<case>.jsonl``."""
+    if not run_name:
+        return False
+    prefix = f"{run_name}_"
+    if not path.name.startswith(prefix):
+        return False
+    return path.name[len(prefix) : len(prefix) + 1].isdigit()
 
 
 def _truncate(text: Any, limit: int) -> str:
