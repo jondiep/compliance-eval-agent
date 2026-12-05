@@ -108,7 +108,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--traces-dir", default=str(TRACES_DIR), help="Trace directory.")
     args = parser.parse_args(argv)
 
-    if args.list or not args.trace:
+    if args.list or not (args.trace or args.run or args.case):
         traces = discover_traces(Path(args.traces_dir), args.run)
         if args.case:
             traces = [path for path in traces if f"_{args.case}.jsonl" in path.name]
@@ -119,7 +119,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(path)
         return 0
 
-    trace_path = Path(args.trace)
+    if args.trace:
+        trace_path = Path(args.trace)
+    else:
+        # ``--run`` and/or ``--case`` without a path renders the newest match
+        # instead of listing, as the usage examples document.
+        try:
+            trace_path = find_trace(args.run, args.case, args.traces_dir)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}")
+            return 2
     try:
         events = load_trace(trace_path)
     except (OSError, ValueError) as exc:

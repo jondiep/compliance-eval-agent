@@ -1,0 +1,28 @@
+{
+  "run_name": "demo",
+  "model": "qwen3:8b",
+  "max_steps": 5,
+  "use_judge": false,
+  "started_at": "2026-12-05T18:37:15.593Z",
+  "finished_at": "2026-12-05T18:37:45.095Z",
+  "errors": 0,
+  "results_path": "/Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/demo_20261205T183715_593370Z.jsonl",
+  "cases": 1,
+  "passed": 1,
+  "pass_rate": 1.0,
+  "decision_accuracy": 1.0,
+  "risk_accuracy": 1.0,
+  "critical_failures": 0,
+  "contract_failures": 0,
+  "trajectory_failures": 0,
+  "guardrail_stops": 0,
+  "mean_judge_score": null,
+  "judge_scores": [],
+  "slices": {
+    "multi_intent_mixed": {
+      "cases": 1,
+      "passed": 1,
+      "critical_failures": 0
+    }
+  }
+}

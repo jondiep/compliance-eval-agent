@@ -45,6 +45,26 @@ The judge (1-5) scored `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]`. Both 3s are the rationa
 `tc_04` applies the expired-credential rule to a missing-certification case, and `tc_07` invokes a
 "contradiction rule" that its tool call never returned.
 
+## Demo
+
+A 30 s recording of the three claims, with real output:
+
+```bash
+asciinema play compliance_eval_agent/case_studies/demo.cast   # or upload the file to asciinema.org
+```
+
+[`case_studies/demo.txt`](compliance_eval_agent/case_studies/demo.txt) is the same session as plain text if
+you would rather read it than play it.
+
+1. `run_tests.py --case-id tc_06` → `pass=yes dec=escalate_policy/high exp=escalate_policy/high steps=1`.
+2. `view_traces.py --run demo --case tc_06` → the pre-flight `lookup_policy` at step 0, then the model's
+   `final_answer`.
+3. `compare_runs.py` (v4 → v5) → `tc_06` goes `rejected/high` → `escalate_policy/high`, `False->True`,
+   `improvements tc_06`, `regressions none`.
+
+It is 30 s rather than 60-90 because the ~48 s model call is compressed by a 1.5 s idle-time limit; the
+cast still carries the real timing and plays back correctly.
+
 ## Quickstart
 
 ```bash

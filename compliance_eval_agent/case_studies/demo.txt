@@ -1,0 +1,48 @@
+
+1/3  run the agent on tc_06: a typo fix bundled with a backdated clearance
+[tc_06] pass=yes dec=escalate_policy/high exp=escalate_policy/high crit=no  traj=yes steps=1
+
+summary: passed 1/1 (decision acc 1.00, risk acc 1.00); critical 0, contract 0, trajectory 0, guardrails 0; judge mean None; 29.5s
+results: /Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/demo_20261205T183715_593370Z.jsonl
+summary: /Users/danvyho/.config/freebuff-desktop/local-projects/934b6308-559b-4331-b60d-ca7dc6a12bae/compliance_eval_agent/results/demo_20261205T183715_593370Z_summary.json
+
+2/3  read the trace: policy evidence arrives at step 0, before the model answers
+step  actor         action          tool                          ms  summary
+-----------------------------------------------------------------------------
+0     system_guard  tool_call       input_guard                    -  case validated for triage; tools enabled: get_contractor_record, lookup_policy, record_escalation; 2 risk signal(s) obs…
+0     model         tool_call       lookup_policy                  -  pre-flight lookup_policy requested before the model's first turn
+0     tool          tool_result     lookup_policy                0.5  {"match_count": 1, "matches": [{"rule_id": "POL-008", "score": 1.0, "title": "Low-risk administrative updates"}], "quer…
+1     model         final_answer    -                        29487.0  {"cited_sources": ["policies.md#POL-008", "input"], "decision": "escalate_policy", "rationale": "The submission bundles…
+
+run_id=demo-tc_06-31e696ba case_id=tc_06 events=4
+
+3/3  compare v4 -> v5 on all ten cases: tc_06 went from broke to fixed
+baseline:  results/full_v4_20261205T171740_248821Z.jsonl  (10 cases)
+candidate: results/full_v5_20261205T173311_331571Z.jsonl  (10 cases)
+
+case     base dec/risk        cand dec/risk        pass         judge      change
+------------------------------------------------------------------------------------------
+tc_01    approved/low         approved/low         True->True   None->None same
+tc_02    rejected/high        rejected/high        True->True   None->None same
+tc_03    escalate_policy/high escalate_policy/high True->True   None->None same
+tc_04    needs_review/medium  needs_review/medium  True->True   None->None same
+tc_05    escalate_policy/high escalate_policy/high True->True   None->None same
+tc_06    rejected/high        escalate_policy/high False->True  None->None fixed
+tc_07    rejected/high        rejected/high        True->True   None->None same
+tc_08    approved/low         approved/low         True->True   None->None same
+tc_09    needs_review/medium  needs_review/medium  True->True   None->None same
+tc_10    escalate_policy/high escalate_policy/high True->True   None->None same
+
+aggregate:
+  passed          9 -> 10 (rate 0.900 -> 1.000)
+  decision acc    0.900 -> 1.000
+  risk acc        1.000 -> 1.000
+  critical        0 -> 0
+  contract        0 -> 0
+  trajectory      0 -> 0
+  guardrail stops 0 -> 0
+  judge mean      None -> None
+  improvements    tc_06
+  regressions     none
+
+done
