@@ -126,8 +126,10 @@ budget. They use only the stdlib and never call a model:
 python3 -m unittest discover -s compliance_eval_agent/tests -v   # 48 tests, ~0.01 s
 ```
 
-`.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.11 and
-3.13. No Ollama and no model downloads in CI, so grading the grader stays fast and hermetic.
+`.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.10,
+3.11 and 3.13 (3.9 runs on the 22.04 image, because `setup-python` has no 3.9 build for
+`ubuntu-latest`/26.04 yet). No Ollama and no model downloads in CI, so grading the grader stays fast
+and hermetic.
 
 ## Status
 
