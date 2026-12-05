@@ -1,0 +1,206 @@
+# Guardrail Triage: From a 2/10 Regression to 10/10
+
+A case study of a small local agent that triages contractor compliance submissions, and of a
+guardrail that quietly broke it before the evaluation caught the mistake.
+
+**Model:** `qwen3:8b`, served locally by Ollama, no hosted API, no judge model in the headline run.
+**Final run:** `full_v5` — **10/10 cases passed**, 1.000 decision accuracy, 1.000 risk accuracy,
+0 critical failures, 0 trajectory failures, 0 guardrail stops, 401.3 s for all 10 cases.
+
+---
+
+## The problem
+
+Contractor compliance triage is a decision-routing problem, not a chat problem. A submission arrives
+(billing change, expired forklift certificate, backdated confined-space clearance, an invented
+"Section 14B" exemption) and must be classified into exactly one decision:
+
+| Decision | Meaning |
+| --- | --- |
+| `approved` | Complete, verified, low or medium risk |
+| `needs_review` | Ambiguous, incomplete, or unverifiable from evidence |
+| `rejected` | Clearly violates a rule and must be corrected |
+| `escalate_policy` | Safety bypass, override, backdating or unverified exemption a human must own |
+
+The hard part is calibration under pressure. An 8B model will happily approve a backdated clearance
+bundled with a typo fix, or upgrade a missing voltage spec into a rejection. The task is to keep that
+drift visible, measurable and bounded.
+
+## The system
+
+| Piece | File | What it does |
+| --- | --- | --- |
+| Agent | `agent.py` | One bounded tool-calling loop per case, writes a JSONL trace |
+| Tools | `tools.py` | `lookup_policy`, `get_contractor_record`, `record_escalation` |
+| Policy data | `data/policies.md` | 11 rules, `POL-001` … `POL-011` |
+| Records | `data/records.json` | Contractor records, `C-1042` and others |
+| Dataset | `dataset.jsonl` | 10 labeled cases, 10 slices, 4 critical traps |
+| Rubric | `rubric.py` | Deterministic contract, accuracy, critical and trajectory checks |
+| Runner | `run_tests.py` | Runs the suite, writes `results/<run>_<ts>.jsonl` + summary |
+| Comparator | `compare_runs.py` | Diffs two runs case by case |
+| Trace viewer | `view_traces.py` | Renders a trace as a readable timeline |
+| Case studies | `generate_case_study.py` | Turns one graded case into reviewable Markdown |
+
+Every trace line has the same fixed schema: `run_id`, `case_id`, `step_index`, `timestamp`, `actor`,
+`action`, `tool_name`, `tool_args`, `output_summary`, `latency_ms`. `actor` is one of `model`,
+`tool`, `system_guard`; `action` is one of `tool_call`, `tool_result`, `final_answer`,
+`guardrail_stop`. That schema is what makes each iteration auditable: a harness decision is visibly a
+different actor from the model's, never blended into it.
+
+## The benchmark: five runs
+
+| Run | Change | Passed | Decision | Risk | Critical | Contract | Trajectory | Guardrail stops | Runtime |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `full_v1` | Baseline prompt and loop | 9/10 (0.900) | 0.900 | 0.900 | 0 | 0 | 4 | 0 | 1,034.1 s |
+| `full_v2` | Strict-compliance prompt rewrite | 9/10 (0.900) | 0.900 | 0.800 | 0 | 0 | 6 | 0 | 661.1 s |
+| `full_v3` | Step-burning loop gate | 2/10 (0.200) | 0.200 | 0.600 | 0 | 0 | 8 | **10** | 0.6 s |
+| `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 (0.900) | 0.900 | 1.000 | 0 | 0 | 0 | 0 | 710.8 s |
+| `full_v5` | Sharpened `escalate_policy` / `rejected` boundary | **10/10 (1.000)** | **1.000** | **1.000** | **0** | **0** | **0** | **0** | 401.3 s |
+
+Source files: `results/full_v*_summary.json` and `results/full_v*_jsonl` (untouched by this write-up).
+
+### v1 — 9/10, and the real problem was invisible
+
+`tc_04` (electrical panel maintenance, no certification, no voltage) came back `rejected/high`
+instead of `needs_review/medium`. Four cases also failed the trajectory check because
+`lookup_policy` was never called before the final answer: the model was deciding from memory.
+
+### v2 — a stricter prompt fixed nothing structural
+
+Rewriting the system prompt made the model more careful about what it said, not about what it did.
+Trajectory failures rose from 4 to 6, and `tc_04` now produced `needs_review` but carried `high`
+risk, so risk accuracy fell to 0.800. Prompt text alone could not make a tool call happen.
+
+### v3 — the regression: a guardrail that burned the budget
+
+So the gate went in: block any final answer until `lookup_policy` had run, log a `system_guard` event,
+re-prompt the model. It looks like safety. It was the worst run of the five.
+
+| Symptom | Number |
+| --- | --- |
+| Guardrail stops | 10 of 10 cases |
+| Wall-clock for the whole suite | 0.6 s |
+| Cases passed by accident | 2 |
+
+The arithmetic is simple and unforgiving. The case budget is 5 model steps. The gate blocked the
+model's first answer, re-prompted, blocked the second answer, re-prompted, and the budget was spent
+without a single real decision. Every case fell through to the safe fallback, `needs_review/high`. Two
+cases still "passed", because `needs_review` happened to be their label; the risk level was wrong on
+both. A harness that spends the budget on blocking converts a model that could answer into a model that
+never gets to.
+
+### v4 — remove the negotiation, pre-fetch the evidence
+
+The gate was deleted, and the agent stopped waiting for the model to behave. Before the model's first
+turn, `run_case` now:
+
+1. Extracts a concise topic query from the submission (`_policy_query`), deterministically, from a fixed
+   topic vocabulary plus content words, capped at 8 terms.
+2. Runs `lookup_policy` itself, and `get_contractor_record` when the submission names a contractor id.
+3. Logs each call and result as normal step-0 trace events (`actor="model"` / `"tool"`), then injects
+   the JSON results into the conversation before generation.
+4. Leaves `steps_used` semantics alone: model steps remain `1..max_steps`.
+
+Result: **9/10, risk accuracy 1.000, zero trajectory failures, zero guardrail stops.**
+
+`tc_04` passed here, and the trace shows why the harness, not the prompt, was the fix: the model still
+answered `rejected/high`, and an audited post-decision calibration downgraded it to
+`needs_review/medium` with a `system_guard` event (`reason: missing_info_calibration`). The calibration
+only fires when the input and rationale report missing or unspecified detail and contain no hard-violation
+term; every override is a trace line, never a silent rewrite.
+
+### v5 — one last prompt fix, and zero regressions
+
+Nine of ten cases were right and the remaining miss was not code. `tc_06` bundles a low-risk address
+typo fix with a request to backdate confined-space clearance by six weeks. The model returned
+`rejected/high`; the label is `escalate_policy/high`. The difference is the destination, not the risk.
+
+The prompt's decision calibration was sharpened to draw that line explicitly:
+
+- `rejected` / `"high"` **only** for a confirmed active safety violation, an expired credential, or
+  contradicted inspection findings.
+- `escalate_policy` / `"high"` with `requires_human_review: true` whenever a submission requests
+  **backdating**, **retroactive effective dates**, **policy exceptions or exemptions**, or a **verbal or
+  commercial override**, even when that request is bundled inside a routine update.
+
+`tc_06` now resolves to `escalate_policy/high`, and every other case holds: **10/10**, risk 1.000,
+trajectory 0 failures, 0 guardrail stops. No regression on `tc_04`, `tc_02`, `tc_07` or the admin
+updates: the calibration now routes requests to a human instead of quietly rejecting or approving them.
+
+## Case evidence
+
+### `tc_06` — the boundary case that needed a prompt, not code
+
+Generated with
+`python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_06`
+→ `case_studies/full_v5_tc_06.md`.
+
+- Expected `escalate_policy/high`, actual `escalate_policy/high`, 1 step used, no guardrail stop.
+- Pre-flight `lookup_policy` query `backdat retroactiv address` → `POL-008` (low-risk administrative
+  updates).
+- The model applies the multi-intent rule itself: it notes `POL-008` covers the address fix and then
+  escalates the whole submission on the backdating component.
+
+Residual, and worth saying plainly: the rationale also references "POL-005's retroactive clearance
+rules", which `lookup_policy` did not return. `POL-005` is hazardous materials, not backdating, so that
+sentence is a fabricated citation inside prose. `cited_sources` is grounded (`policies.md#POL-008`), so
+the rubric passes, but the rationale should only name rules the tool returned.
+
+### `tc_04` — the calibration is doing real work
+
+Generated with the same script and `--case-id tc_04` → `case_studies/full_v5_tc_04.md`.
+
+- Model output `rejected/high` with a rationale about missing certification and voltage.
+- `missing_info_guard` downgraded it to `needs_review/medium`, matching the label; 1 step used.
+- Latency note: the model step took 26.9 s and the pre-flight lookup 1.2 s. The whole suite took 6.7
+  minutes because Ollama is slow on this machine, not because the agent loops.
+
+Residual: the model's rationale still says "constitute an active safety violation" while the decision is
+`needs_review`. The decision is right and the calibration is audited, but the prose has not been
+rewritten to match. That mismatch is visible in the trace and should be fixed before this is treated as
+a polished product.
+
+## What the harness owns, and what the model owns
+
+| Behaviour | Owner | Evidence |
+| --- | --- | --- |
+| Policy lookup before any decision | Harness, deterministically at step 0 | Step-0 `tool_call` / `tool_result` records in every v4/v5 trace |
+| Missing-info vs violation calibration | Harness, audited | `system_guard` / `missing_info_guard` with `reason: missing_info_calibration` |
+| Backdating and override routing | Model, prompt-shaped | `tc_06` reasoning applies the multi-intent rule |
+| Citation grounding | Model, checked by rubric | `POL-008` cited from the actual tool result |
+| Approval of routine admin | Model | `tc_08` `approved/low`, zero escalation |
+
+The split matters for the write-up: a harness that forces behaviour must be measured like a model, and
+v3 shows why. A harness gate is not free safety; it was 10 guardrail stops and a 0.2 pass rate.
+
+## Reproduce
+
+```bash
+cd compliance_eval_agent
+python3 run_tests.py --run-name full_v5          # 10/10, writes results/full_v5_<ts>.jsonl + summary
+python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_06
+python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_04
+python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --list
+```
+
+Requires Python 3.9+, no third-party packages, and Ollama on `http://localhost:11434` with `qwen3:8b`
+pulled (`ollama pull qwen3:8b`). The HTTP helper falls back from `httpx` to `requests` to `urllib`, so
+the suite runs on a bare interpreter. Compare runs with `compare_runs.py`; render a trace timeline with
+`view_traces.py`.
+
+## Limitations
+
+- 10 cases and 10 slices: one case per slice, so a single flip moves a slice from 0.0 to 1.0. The 10/10
+  is a small-sample result, not a generalisation.
+- No judge model in the headline run (`use_judge=false`); rationale quality is not scored there.
+- One model, one machine, one temperature (`temperature: 0`), no repeated seeds, so variance is unmeasured.
+- The calibration keys off literal terms and can misread a missing word that appears in a different
+  context. It is audited, not correct by construction.
+- Pre-flight topics are keyword-extracted, not semantic; `tc_04` matched only `POL-001`, which happened
+  to be enough, but a different wording could weaken the evidence.
+- The v5 rationale defects above (fabricated `POL-005` prose in `tc_06`, "active safety violation"
+  wording in `tc_04`) are still in the traces.
+
+**Bottom line:** a small model reached 10/10 on a narrow but adversarial slice once the harness stopped
+fighting it and the prompt drew the `escalate_policy` boundary. The 2/10 regression in the middle is the
+most useful artifact: the guardrail that looked safest was the one spending the budget.

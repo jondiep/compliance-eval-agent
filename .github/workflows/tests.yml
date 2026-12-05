@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: py_compile + unittest
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # No Ollama and no model downloads: the suite is deterministic and
+      # hermetic, so CI never needs a language model to grade the grader.
+      - name: Compile every module
+        run: python -m py_compile compliance_eval_agent/*.py compliance_eval_agent/tests/*.py
+
+      - name: Run the deterministic suite
+        run: python -m unittest discover -s compliance_eval_agent/tests -v
