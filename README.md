@@ -13,7 +13,7 @@ measured accuracy, JSONL traces and unit tests instead of an unauditable chat.
   (2,139.8 s → 401.3 s), reduced model calls 64% (28 → 10) and left zero ungrounded `cited_sources`
   (5 → 0 cases).
 - **Evaluation & reliability:** Five measured iterations ending at 10/10 decision and risk accuracy, a
-  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 48 CI
+  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 49 CI
   unit tests.
 - **Human-in-the-loop governance:** `system_guard` overrides stay separate from `model` tool calls, and
   missing-detail edge cases calibrate to `needs_review` instead of false rejections.
@@ -106,10 +106,9 @@ The four commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record
 ## Quickstart
 
 ```bash
-python3 -m unittest discover -s compliance_eval_agent/tests -v   # 48 tests, no model needed
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 49 tests, no model needed
 ollama pull qwen3:8b                                          # local model, no API key
-cd compliance_eval_agent
-python3 run_tests.py --run-name full_v5      # 10 cases, writes results/<run>_<ts>.jsonl + summary
+python3 compliance_eval_agent/run_tests.py --run-name full_v5 # 10 cases; writes results/<run>_<ts>.jsonl + summary
 ```
 
 Python 3.9+ only. No third-party packages: the HTTP helper tries `httpx`, then `requests`, then stdlib
@@ -118,6 +117,7 @@ Python 3.9+ only. No third-party packages: the HTTP helper tries `httpx`, then `
 Inspect a run:
 
 ```bash
+cd compliance_eval_agent
 python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --list
 python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_06
 python3 view_traces.py --run full_v5 --case tc_06   # trace timeline (newest match)
@@ -186,12 +186,12 @@ call, so the evaluation can tell who did what.
 
 ## Tests and CI
 
-The grader is the product, so it is tested like one: 48 deterministic `unittest` cases cover citation
-grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema and the step
-budget. They use only the stdlib and never call a model:
+The grader is the product, so it is tested like one: 49 deterministic `unittest` cases cover citation
+grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema, the step
+budget and the committed case studies. They use only the stdlib and never call a model:
 
 ```bash
-python3 -m unittest discover -s compliance_eval_agent/tests -v   # 48 tests, ~0.01 s
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 49 tests, ~0.01 s
 ```
 
 `.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.10,

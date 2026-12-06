@@ -61,7 +61,8 @@ _None._
 ## Analysis
 
 - Decision and risk match the dataset labels.
-- Model called 1 tool(s): `lookup_policy`.
+- Harness pre-fetched 1 tool(s) at step 0: `lookup_policy`.
+- Model initiated no tool calls.
 
 ## Follow-ups
 

@@ -104,6 +104,10 @@ def build_case_study(record: Dict[str, Any], trace_events: Optional[List[Dict[st
             "record_escalation",
         }
     ]
+    # Step-0 calls are the harness's pre-fetch (logged actor="model"); model
+    # steps occupy 1..max_steps, so step 0 is the pre-flight.
+    preflight_calls = [event for event in tool_calls if event.get("step_index") == 0]
+    model_calls = [event for event in tool_calls if event.get("step_index") != 0]
 
     lines: List[str] = [
         f"# Case Study — {case_id}",
@@ -202,11 +206,20 @@ def build_case_study(record: Dict[str, Any], trace_events: Optional[List[Dict[st
         analysis.append(
             f"The step budget ended the run: {_cell(result.get('guardrail_reason'), 500)}"
         )
-    analysis.append(
-        f"Model called {len(tool_calls)} tool(s): "
-        + (", ".join(f"`{_cell(event.get('tool_name'))}`" for event in tool_calls) or "none")
-        + "."
-    )
+    if preflight_calls:
+        analysis.append(
+            f"Harness pre-fetched {len(preflight_calls)} tool(s) at step 0: "
+            + ", ".join(f"`{_cell(event.get('tool_name'))}`" for event in preflight_calls)
+            + "."
+        )
+    if model_calls:
+        analysis.append(
+            f"Model called {len(model_calls)} tool(s): "
+            + ", ".join(f"`{_cell(event.get('tool_name'))}`" for event in model_calls)
+            + "."
+        )
+    else:
+        analysis.append("Model initiated no tool calls.")
     if not evaluation.get("trajectory_passed"):
         analysis.append("Tool discipline issues were flagged; see the trajectory notes above.")
     if evaluation.get("judge_score") is not None:
