@@ -1,11 +1,29 @@
 # Compliance Eval Agent
 
+[![tests](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml)
+
+## Executive PM Summary
+
+**Problem & Goal:** Automate contractor-compliance triage safely — a bounded, tool-calling agent that turns
+a submission into one auditable decision (`approved`, `needs_review`, `rejected`, `escalate_policy`) with
+measured accuracy, JSONL traces and unit tests instead of an unauditable chat.
+
+- **Architecture discovery:** Replacing reactive guardrail loops (`full_v3_clean`) with deterministic
+  Step-0 pre-fetching, then sharpening the decision boundary (`full_v4` → `full_v5`), cut runtime ~81%
+  (2,139.8 s → 401.3 s), reduced model calls 64% (28 → 10) and left zero ungrounded `cited_sources`
+  (5 → 0 cases).
+- **Evaluation & reliability:** Five measured iterations ending at 10/10 decision and risk accuracy, a
+  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 48 CI
+  unit tests.
+- **Human-in-the-loop governance:** `system_guard` overrides stay separate from `model` tool calls, and
+  missing-detail edge cases calibrate to `needs_review` instead of false rejections.
+
+**Full PM case study:** [Guardrail Triage — From a 2/10 Regression to 10/10](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md)
+
 A local contractor-compliance triage agent with a measured evaluation loop: a bounded tool-calling
 agent over a policy manual, a deterministic rubric, JSONL traces, five iterations of prompt and harness
 changes rated on the same 10-case suite, and one clean re-measurement of the v3 gate after its first run was
 lost to an Ollama HTTP 500.
-
-[![tests](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml)
 
 **Final run `full_v5`: 10/10 cases passed, 1.000 decision accuracy, 1.000 risk accuracy, zero
 critical failures, zero trajectory failures, zero guardrail stops.**
@@ -78,8 +96,9 @@ you would rather read it than play it.
    8 of 10 cases) and then renders `full_v3`'s trace, which is an outage (`HTTPError: 500`), not the
    gate.
 
-It is 39 s rather than longer because the ~30 s model call in step 1 is compressed by a 1.5 s idle-time
-limit; the cast still carries the real timing and plays back correctly.
+The 39 s is real: `demo.txt` logs step 1's single model call at 39,260 ms. The cast stores a 1.5 s idle-time
+limit, so playback skips that pause instead of sitting through it, and its timestamps stay the recorded
+ones.
 
 The four commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record the cast with
 `asciinema rec -c "bash compliance_eval_agent/case_studies/demo.sh" compliance_eval_agent/case_studies/demo.cast`.
