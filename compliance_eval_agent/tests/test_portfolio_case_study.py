@@ -93,6 +93,7 @@ class PortfolioTablesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.study_text = STUDY_PATH.read_text(encoding="utf-8")
+        cls.readme_text = README_PATH.read_text(encoding="utf-8")
         cls.summaries = _load_summaries()
 
     def test_benchmark_tables_match_committed_summaries(self) -> None:
@@ -178,3 +179,26 @@ class PortfolioTablesTest(unittest.TestCase):
         measured = f"full_v3_clean measured {runtime}; the summary window is {window} because the machine slept"
         self.assertTrue(measured in demo_text, f"demo.txt runtime line drifted: expected {measured!r}")
         self.assertTrue(measured in demo_script, f"demo.sh runtime line drifted: expected {measured!r}")
+
+        # The recorded demo's single model call: README quotes it in ms, the
+        # transcript logs it in ms and rounds it to seconds.
+        demo_run = self.summaries["demo"]
+        self.assertEqual(demo_run["cases"], 1)
+        demo_row = next(
+            json.loads(line)
+            for line in Path(demo_run["results_path"]).read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        )
+        model_ms = [
+            event["latency_ms"]
+            for event in generate_case_study.load_trace_events(Path(demo_row["trace_path"]))
+            if event.get("actor") == "model" and event.get("latency_ms") is not None
+        ]
+        self.assertEqual(len(model_ms), 1, "the demo should log exactly one model call")
+        latency = model_ms[0]
+        claimed_ms = f"{latency:,.0f} ms"
+        self.assertTrue(claimed_ms in self.readme_text, f"README latency drifted: expected {claimed_ms}")
+        logged_ms = f"{latency:.1f}"
+        logged_s = f"{latency / 1000:.1f}s"
+        self.assertTrue(logged_ms in demo_text, f"demo.txt latency drifted: expected {logged_ms}")
+        self.assertTrue(logged_s in demo_text, f"demo.txt latency drifted: expected {logged_s}")
