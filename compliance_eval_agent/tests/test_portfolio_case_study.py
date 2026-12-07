@@ -57,6 +57,11 @@ def _load_summaries() -> Dict[str, Dict[str, Any]]:
     return summaries
 
 
+def _results_path(summary: Dict[str, Any]) -> Path:
+    """Committed summaries record absolute paths from the machine that ran them."""
+    return RESULTS_DIR / Path(summary["results_path"]).name
+
+
 def _wall_seconds(summary: Dict[str, Any]) -> float:
     started = datetime.fromisoformat(summary["started_at"].replace("Z", "+00:00"))
     finished = datetime.fromisoformat(summary["finished_at"].replace("Z", "+00:00"))
@@ -76,7 +81,7 @@ def _table(lines: List[str], header_prefix: str) -> Tuple[List[str], List[List[s
 
 def _trace_figures(summary: Dict[str, Any]) -> Tuple[int, int, float]:
     """Model calls, gate fires and gate latency, counted the way demo.sh counts them."""
-    run_stem = Path(summary["results_path"]).stem
+    run_stem = _results_path(summary).stem
     calls = fires = 0
     guard_ms = 0.0
     for trace_path in sorted(TRACES_DIR.glob(f"{run_stem}_tc_*.jsonl")):
@@ -186,12 +191,14 @@ class PortfolioTablesTest(unittest.TestCase):
         self.assertEqual(demo_run["cases"], 1)
         demo_row = next(
             json.loads(line)
-            for line in Path(demo_run["results_path"]).read_text(encoding="utf-8").splitlines()
+            for line in _results_path(demo_run).read_text(encoding="utf-8").splitlines()
             if line.strip()
         )
         model_ms = [
             event["latency_ms"]
-            for event in generate_case_study.load_trace_events(Path(demo_row["trace_path"]))
+            for event in generate_case_study.load_trace_events(
+                TRACES_DIR / Path(demo_row["trace_path"]).name
+            )
             if event.get("actor") == "model" and event.get("latency_ms") is not None
         ]
         self.assertEqual(len(model_ms), 1, "the demo should log exactly one model call")
