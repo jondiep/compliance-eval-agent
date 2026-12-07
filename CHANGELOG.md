@@ -1,10 +1,13 @@
-# Changelog
+# Run history
 
-Five measured iterations of the same 10-case suite, plus one clean re-run of
-`full_v3` after its first attempt was lost to an Ollama HTTP 500. Each run's
-`results/` and `traces/` evidence is committed. Per-iteration source snapshots
-were **not** preserved, so the source in this repository is the final (`full_v5`)
-state; the prompt and harness changes are described here as they were made.
+Evidence log for the five measured iterations of the same 10-case suite, plus one clean re-run of
+`full_v3` after its first attempt was lost to an Ollama HTTP 500. Each run's `results/` and `traces/`
+evidence is committed. The product-level choices those runs settled are in
+[`product/DECISION_LOG.md`](product/DECISION_LOG.md); the product narrative is in
+[`README.md`](README.md).
+
+Per-iteration source snapshots were **not** preserved, so the source in this repository is the final
+(`full_v5`) state; the prompt and harness changes are described here as they were made.
 
 Correction: the `full_v3` account below was rewritten after re-reading its traces. The recorded run
 never reached the gate; every Ollama call failed with `HTTPError: 500` and the agent fell back.

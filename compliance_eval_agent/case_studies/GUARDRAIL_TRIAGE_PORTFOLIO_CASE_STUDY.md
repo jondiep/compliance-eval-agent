@@ -3,6 +3,30 @@
 A case study of a small local agent that triages contractor compliance submissions, and of a run
 that looked like a guardrail regression until its traces showed a model outage.
 
+This document is the **technical appendix** to the product case study. Start at the
+[README](../../README.md) for the product narrative, or [product/](../../product/) for the PRD, decision
+log, metrics and roadmap. Everything below is the evidence behind those claims.
+
+## For a product reader
+
+- **Problem:** a contractor submission has to become one auditable decision, and the two failure
+  modes pull against each other: a false approval creates liability, a false rejection creates support
+  load.
+- **User:** a compliance coordinator who owns the queue and is accountable months later. Assumed from
+  the task, not interviewed.
+- **Decision:** a four-outcome contract (`approved`, `needs_review`, `rejected`, `escalate_policy`)
+  with a risk level and a human-review flag, so "wrong" and "a person must own this" are different
+  answers.
+- **Metric:** outcome, risk, critical-trap recall and decision path. The path check is what caught a
+  9/10 that was not earned. The traces and tables store this as `trajectory`; the product documents
+  call it path.
+- **Tradeoff:** the safety-looking gate was deleted. It tripled model calls, ran 5.3x slower and added
+  no correct decision over the version that replaced it.
+- **Outcome:** 10/10 decisions and risk, zero critical misses, zero automatic stops, 401.3 s for ten
+  cases, four repeat runs identical. Ten cases is a smoke test, and the study says so throughout.
+
+The engineering detail follows, run by run.
+
 **Model:** `qwen3:8b`, served locally by Ollama, no hosted API, no judge model in the headline run.
 **Final run:** `full_v5` — **10/10 cases passed**, 1.000 decision accuracy, 1.000 risk accuracy,
 0 critical failures, 0 trajectory failures, 0 guardrail stops, 401.3 s for all 10 cases.

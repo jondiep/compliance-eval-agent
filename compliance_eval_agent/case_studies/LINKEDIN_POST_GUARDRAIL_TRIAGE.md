@@ -1,7 +1,10 @@
-# LinkedIn post: guardrail triage
+# LinkedIn post: guardrail triage (alternate, mistake-confession angle)
 
-Source material: `GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`. One idea: the run I blamed on a guardrail,
-the fix, and the 10/10 it led to.
+Source material: [`GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
+One idea: the run I blamed on a guardrail, the fix, and the 10/10 it led to. This is the alternate post;
+the PM-facing featured post is [`LINKEDIN_FEATURED_POST.md`](LINKEDIN_FEATURED_POST.md), and the
+engineering-angle version is
+[`LINKEDIN_FEATURED_POST_ENGINEER.md`](LINKEDIN_FEATURED_POST_ENGINEER.md).
 
 ## HOOKS
 
@@ -35,8 +38,8 @@ The last miss wasn't code. One submission bundled an address typo with backdated
 If a run of yours collapses, read the trace before you name the cause. Mine was not the guardrail I blamed.
 ```
 
-First comment (link goes here, not in the body): the case study with the five-run benchmark table, the
-two `v3` attempts and the generated case studies.
+First comment (link goes here, not in the body): the case study with its six-row benchmark table (the
+five iterations plus the re-measurement), the two `v3` attempts and the generated case studies.
 
 ## RECEIPT
 
@@ -44,8 +47,8 @@ two `v3` attempts and the generated case studies.
 POST READY
 hook:      #3 Mistake Confession (rewritten after the trace check)
 length:    1,509 characters
-humanizer: 78.8 PASS was measured on the previous draft; this rewrite was not re-scored because the
-           li-human tooling is not installed in this workspace
+humanizer: 78.8 PASS was measured on the previous draft; this rewrite was not re-scored. The panel
+           was run from a temporary install for the featured post, not for this text.
 post at:   not set, no posting plan on file
 ```
 

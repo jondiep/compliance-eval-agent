@@ -1,62 +1,156 @@
-# Compliance Eval Agent
+# Guardrail Triage
 
 [![tests](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/jondiep/compliance-eval-agent/actions/workflows/tests.yml)
 
-## Executive PM Summary
+**A decision-automation product for contractor compliance, taken from problem to measured outcome: the users, the success criteria, five iterations of tradeoffs, and the one feature I deleted.**
 
-**Problem & Goal:** Automate contractor-compliance triage safely — a bounded, tool-calling agent that turns
-a submission into one auditable decision (`approved`, `needs_review`, `rejected`, `escalate_policy`) with
-measured accuracy, JSONL traces and unit tests instead of an unauditable chat.
+**Start here.** This page is the whole story: the problem, the decision contract, five iterations, what
+is measured and what is not, and links to the four product documents plus the evidence behind them.
 
-- **Architecture discovery:** Replacing reactive guardrail loops (`full_v3_clean`) with deterministic
-  Step-0 pre-fetching, then sharpening the decision boundary (`full_v4` → `full_v5`), cut runtime ~81%
-  (2,139.8 s → 401.3 s), reduced model calls 64% (28 → 10) and left zero ungrounded `cited_sources`
-  (5 → 0 cases).
-- **Evaluation & reliability:** Five measured iterations ending at 10/10 decision and risk accuracy, a
-  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 52 CI
-  unit tests.
-- **Human-in-the-loop governance:** `system_guard` overrides stay separate from `model` tool calls, and
-  missing-detail edge cases calibrate to `needs_review` instead of false rejections.
+## The short version
 
-**Full PM case study:** [Guardrail Triage — From a 2/10 Outage to 10/10](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md)
+Contractor compliance triage is a routing decision, not a chat. A submission arrives and someone has
+to send it to exactly one of four places: `approved`, `needs_review`, `rejected`, or
+`escalate_policy`. Get it wrong in the safe direction and you burn review time. Get it wrong in the
+unsafe direction and an expired forklift certificate or a backdated confined-space clearance goes
+through with a green check on it.
 
-A local contractor-compliance triage agent with a measured evaluation loop: a bounded tool-calling
-agent over a policy manual, a deterministic rubric, JSONL traces, five iterations of prompt and harness
-changes rated on the same 10-case suite, and one clean re-measurement of the v3 gate after its first run was
-lost to an Ollama HTTP 500.
+I built the product, the evaluation that scores it, and the audit trail a reviewer can check. The
+final state is **10/10 decisions, 10/10 risk levels, zero critical misses, zero automatic stops, 401
+seconds for ten cases, and no per-decision API spend**, backed by 52 CI unit tests.
 
-**Final run `full_v5`: 10/10 cases passed, 1.000 decision accuracy, 1.000 risk accuracy, zero
-critical failures, zero trajectory failures, zero guardrail stops.**
+Then the honest part: ten cases is a smoke test, not a benchmark. Everything below says so where it
+matters.
 
-Repo: <https://github.com/jondiep/compliance-eval-agent> · history is one commit per iteration, and
-[`CHANGELOG.md`](CHANGELOG.md) documents each change (source snapshots before `full_v5` were not
-preserved, so the source here is the final state).
+| Document | What it answers |
+| --- | --- |
+| [PRD](product/PRD.md) | Who it is for, the decision contract, acceptance criteria and success metrics |
+| [Decision log](product/DECISION_LOG.md) | Six decisions, the options rejected, and the evidence that settled each |
+| [Metrics](product/METRICS.md) | Every number's formula, source file, and what it cannot see |
+| [Roadmap](product/ROADMAP.md) | What ships next, how it is ranked, and what gets cut |
+| [Technical appendix](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md) | The full run-by-run evidence, forensics and reproduce steps |
+| [Run history](CHANGELOG.md) | Each iteration, the change made, and what it cost |
+
+## The problem
+
+A contractor-heavy operator receives submissions that mix routine administration with safety
+paperwork: a billing address change, an expired certificate, a request to backdate a clearance by six
+weeks, an invented "Section 14B" exemption. Someone has to read each one against an 11-rule policy
+manual and route it.
+
+Two failure modes matter, and they pull in opposite directions:
+
+- **False approval.** A real violation passes because it arrived inside a routine-looking update. This
+  is the one that creates liability.
+- **False rejection.** A missing detail is treated as a violation, so the contractor is sent back for
+  paperwork they already filed. This is the one that creates support load and erodes trust.
+
+A chat interface does not solve this. It produces prose. The product has to produce one auditable
+decision, with the evidence behind it, every time.
+
+## Who it is for
+
+The target user is a **compliance coordinator or operations lead** at a contractor-heavy operator:
+someone who owns the queue, knows the policy manual, and is accountable when a bad approval surfaces
+months later. Their job to be done is not "ask an AI about compliance". It is "clear the queue today
+without letting a safety exception through".
+
+**This is a working assumption, not user research.** There were no interviews and no pilot users, and
+the ten cases are mine. The PRD marks every user claim that would need validation before this went
+anywhere near production. Saying that plainly is part of the product.
+
+## My role
+
+Product and build, solo. I set the problem, chose the decision contract, defined the success metrics,
+prioritised the iterations, ran them, killed the feature that failed, and wrote the documentation.
+There was no team, no stakeholder review and no user research, and the documents say so rather than
+implying otherwise.
+
+## What shipped
+
+| Piece | What the user gets |
+| --- | --- |
+| Decision contract | Exactly one of four outcomes, plus a risk level and a reason |
+| Evidence first | Policy lookup runs before the model's first turn, so the decision starts from the manual, not from the model's memory |
+| Human handoff | Backdating, retroactive dates, exemptions and verbal overrides go to a person, even when bundled inside a routine update |
+| Audited overrides | Every automatic correction is logged as its own `system_guard` event, never blended into the model's reasoning |
+| Trace per case | A fixed-schema JSONL record of who did what, when, and how long it took |
+
+The interface is a command line and a JSONL file, on purpose. At this stage the product question is
+"is the decision right and can I prove it", not "does it have a dashboard".
+
+The ownership split is the product: the system owns reading and routing, the operator owns anything
+that could override a safety date, and every automatic correction is its own logged event.
+
+## Results at a glance
+
+| Measure | Result | What it means |
+| --- | --- | --- |
+| Decision accuracy | 10/10 (1.000) | Every case routed to the labelled outcome |
+| Risk accuracy | 10/10 (1.000) | Every risk level matched, including the critical traps |
+| Critical misses | 0 | No safety violation approved |
+| Path failures | 0 | Every decision followed a policy lookup that returned the rule it cited |
+| Automatic stops | 0 | No case needed the harness to block or retry it |
+| Runtime | 401.3 s for 10 cases | ~40.1 s per decision, on a local 8B model |
+| Repeat runs | 4 of 4 at 10/10 | Same machine, `temperature: 0`; repeat variance, not a seed distribution |
+| Rationale quality | 4.5 / 5 | Local judge on a separate run; two 3s are documented prose defects |
+
+## The five iterations, and the re-measurement
+
+Same ten cases throughout. The point of the table is not the final row; it is what each row cost.
 
 | Run | Change | Passed | Decision | Risk | Trajectory failures | Guardrail stops | Runtime |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `full_v1` | Baseline | 9/10 | 0.900 | 0.900 | 4 | 0 | 1,034.1 s |
+| `full_v1` | Baseline: loop, tools, policy manual, dataset | 9/10 | 0.900 | 0.900 | 4 | 0 | 1,034.1 s |
 | `full_v2` | Stricter compliance prompt | 9/10 | 0.900 | 0.800 | 6 | 0 | 661.1 s |
-| `full_v3` | Loop gate (run hit an Ollama 500) | 2/10 | 0.200 | 0.600 | 8 | **10** | 0.6 s |
+| `full_v3` | Pre-decision gate (run hit a model outage) | 2/10 | 0.200 | 0.600 | 8 | **10** | 0.6 s |
 | `full_v3_clean` | The same gate, re-run with a working model | 9/10 | 0.900 | 1.000 | 5 | 1 | 2,139.8 s* |
-| `full_v4` | Step-0 pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 | 710.8 s |
+| `full_v4` | Step-0 evidence pre-fetch replaces the gate | 9/10 | 0.900 | 1.000 | 0 | 0 | 710.8 s |
 | **`full_v5`** | **Sharpened `escalate_policy` / `rejected` boundary** | **10/10** | **1.000** | **1.000** | **0** | **0** | 401.3 s |
 
 \* `full_v3_clean`'s 2,139.8 s is what the runner measured. The summary's own `started_at`/`finished_at`
 window is 52m25s, 16.8 minutes longer, because the machine slept mid-run (the session disconnected during
 it), so the wall clock and the measured timer disagree.
 
-The interesting run is `full_v3`: it reads as one guardrail taking the suite from 9/10 to 2/10 in 0.6
-seconds, but its traces show every Ollama call failing with `HTTPError: 500` and the agent falling back
-to `needs_review/high` on each case. So `full_v3_clean` re-runs the gate against a working model, and the
-cost is plain: 8 of the 10 cases were blocked once at step 1, the suite made 28 model-side calls instead of
-10, took 2,139.8 s instead of 401.3 s, produced 5 ungrounded citations, and finished 9/10 after one
-blocked case's follow-up call timed out and fell back. The gate added no correct decision over v4 (9/10)
-and scored worse than v5 (10/10, one call per case). The fix was not a better guardrail; it was removing
-the negotiation and pre-fetching the evidence deterministically. The full write-up, including both
-generated case studies, is
-[`compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
+Two names for the same measures: the table's **Trajectory failures** column is what the product
+documents call **path failures** (a decision that did not follow a grounded policy lookup), and
+**Guardrail stops** is what they call **automatic stops** (the harness blocking or retrying a case).
 
-### Repeatability and the judge
+Read as a product history:
+
+- **v1** shipped the decision contract and scored 9/10, but four cases reached the right answer without
+  earning it: one never looked up policy, three cited rule IDs the tool never returned. Accuracy alone
+  hid the defect.
+- **v2** tried the cheap lever, a stricter prompt. The score did not move and the path got worse: six
+  path failures, and risk accuracy fell to 0.800. Prompt text cannot force a tool call.
+- **v3** added a gate that blocked any final answer until policy had been checked. It looked like
+  governance. It is the most instructive failure in the repo.
+- **v4** removed the negotiation and pre-fetched the evidence deterministically, before the model's
+  first turn. Same score as v3, zero path failures, a third of the runtime.
+- **v5** fixed one boundary in the decision contract and reached 10/10 at 401.3 s.
+
+## The feature I deleted, and why
+
+The v3 gate was the most safety-looking thing I built. It also tripled the model calls (28 against
+10), ran the suite 5.3x slower (2,139.8 s against 401.3 s), and added no correct decision over the
+version that replaced it. Eight of ten cases were blocked once, and the blocked answers alone cost
+648.8 s.
+
+The first run of that gate looked like a catastrophe: 2/10, ten stops, 0.6 seconds. It was not the
+gate. Every call to the model had failed with an HTTP 500, and the agent had returned its safe
+fallback. Two cases "passed" only because the fallback happened to match the label. The traces said
+so; the scoreboard did not.
+
+Three decisions I would defend in a review, each backed by evidence in this repo rather than advice:
+
+1. **A missing detail is not a violation.** Splitting `rejected` from `escalate_policy` is what keeps
+   a compliance tool from generating support load, and it puts the risky class with a person.
+2. **Grade the path, not just the answer.** A decision that was never checked against the manual is
+   not a correct decision, even when the label matches.
+3. **Kill the feature that looks like safety.** The gate was the most defensible-sounding thing I
+   built and the least valuable; measuring it like a model made deleting it an evidence-based call.
+
+## Repeatability and quality
 
 | Run | Passed | Decision | Risk | Traj. fail | Stops | Judge mean |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -74,7 +168,32 @@ The judge (1-5) scored `[4, 5, 5, 3, 5, 5, 3, 5, 5, 5]`. Both 3s are the rationa
 `tc_04` applies the expired-credential rule to a missing-certification case, and `tc_07` invokes a
 "contradiction rule" that its tool call never returned.
 
-## Demo
+## What is measured, and what is not
+
+| Measured | Not measured |
+| --- | --- |
+| Decision and risk accuracy on 10 labelled cases | Real submission mix; there is no production traffic |
+| Critical-trap recall and path compliance | Human escalation rate; there is no queue to measure |
+| Runtime per decision (40.1 s) and model calls per case | Money cost per decision; hardware is not allocated |
+| Repeat agreement across four runs | A seed distribution; `temperature: 0`, no seed flag |
+| Rationale quality (4.5/5, local judge) | Whether a coordinator would trust the output |
+
+Ten cases, one per slice: a single flip moves a slice from 0.0 to 1.0, so this is a smoke test, not a
+generalisation. The judge is local and small; it scored rationale wording, not decisions, and found
+three prose defects the deterministic rubric passes.
+
+Known residuals, all documented rather than hidden: `tc_06` names `POL-005` in prose where the tool
+returned `POL-008`; the `tc_04` rationale still says "active safety violation" while the calibrated
+decision is `needs_review`; `tc_07`'s pre-fetch query matched no rule because the submission says
+"fraying" and the topic list only has "frayed".
+
+## Verify it yourself
+
+```bash
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 52 tests, no model needed
+ollama pull qwen3:8b                                             # local model, no API key
+python3 compliance_eval_agent/run_tests.py --run-name full_v5    # 10 cases; writes results/ + summary
+```
 
 A 39 s recording of the four claims, with real output:
 
@@ -82,128 +201,50 @@ A 39 s recording of the four claims, with real output:
 asciinema play compliance_eval_agent/case_studies/demo.cast   # or upload the file to asciinema.org
 ```
 
-[`case_studies/demo.txt`](compliance_eval_agent/case_studies/demo.txt) is the same session as plain text if
-you would rather read it than play it.
+[`case_studies/demo.txt`](compliance_eval_agent/case_studies/demo.txt) is the same session as plain text.
+The 39 s is real: the transcript logs the single model call at 39,260 ms.
 
-1. `run_tests.py --case-id tc_06 --run-name demo` → `pass=yes dec=escalate_policy/high
-   exp=escalate_policy/high steps=1`: one model call for the case.
-2. `view_traces.py --run demo --case tc_06` → the pre-flight `lookup_policy` at step 0, then the model's
-   `final_answer`.
-3. `compare_runs.py` (v4 → v5) → `tc_06` goes `rejected/high` → `escalate_policy/high`, `False->True`,
-   `improvements tc_06`, `regressions none`.
-4. `compare_runs.py` (v5 → full_v3_clean) → `tc_07` is `broke`, passed `10 -> 9`, trajectory `0 -> 5`,
-   stops `0 -> 1`; the same step prints the gate's cost (28 model calls against v5's 10, gate fired in
-   8 of 10 cases) and then renders `full_v3`'s trace, which is an outage (`HTTPError: 500`), not the
-   gate.
-
-The 39 s is real: `demo.txt` logs step 1's single model call at 39,260 ms. The cast stores a 1.5 s idle-time
-limit, so playback skips that pause instead of sitting through it, and its timestamps stay the recorded
-ones.
-
-The four commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record the cast with
-`asciinema rec -c "bash compliance_eval_agent/case_studies/demo.sh" compliance_eval_agent/case_studies/demo.cast`.
-
-## Quickstart
-
-```bash
-python3 -m unittest discover -s compliance_eval_agent/tests -v   # 52 tests, no model needed
-ollama pull qwen3:8b                                          # local model, no API key
-python3 compliance_eval_agent/run_tests.py --run-name full_v5 # 10 cases; writes results/<run>_<ts>.jsonl + summary
-```
-
-Python 3.9+ only. No third-party packages: the HTTP helper tries `httpx`, then `requests`, then stdlib
-`urllib`, and the calibration reports write JSON without dependencies.
-
-Inspect a run:
-
-```bash
-cd compliance_eval_agent
-python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --list
-python3 generate_case_study.py --results results/full_v5_20261205T173311_331571Z.jsonl --case-id tc_06
-python3 view_traces.py --run full_v5 --case tc_06   # trace timeline (newest match)
-python3 compare_runs.py results/full_v4_20261205T171740_248821Z.jsonl results/full_v5_20261205T173311_331571Z.jsonl
-```
-
-## How it works
-
-```
-submission ──▶ input guard (step 0)
-           ──▶ pre-fetch: lookup_policy (+ get_contractor_record)  ← deterministic, step 0
-           ──▶ qwen3:8b decides from that evidence  ← bounded, max_steps = 5
-           ──▶ audited calibration: rejected → needs_review when only detail is missing
-           ──▶ JSON decision + JSONL trace
-           ──▶ rubric: contract, accuracy, critical, trajectory (+ optional local judge)
-```
-
-The decision vocabulary is `approved`, `needs_review`, `rejected` and `escalate_policy`, with risk
-`low`, `medium` or `high`. Three local tools back every decision: `lookup_policy` over
-`data/policies.md` (11 rules, `POL-001` … `POL-011`), `get_contractor_record` over
-`data/records.json`, and `record_escalation` for a human handoff.
-
-Each trace line has a fixed schema (`run_id`, `case_id`, `step_index`, `timestamp`, `actor`, `action`,
-`tool_name`, `tool_args`, `output_summary`, `latency_ms`), with `actor` one of `model`, `tool`,
-`system_guard`. That separation is deliberate: a harness decision is never blended into a model's tool
-call, so the evaluation can tell who did what.
+The recording shows four things in order: one case end to end, its trace (pre-flight lookup at step 0,
+then the answer), the `tc_06` fix between v4 and v5, and the gate's cost against `full_v3_clean`.
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
+| `product/` | PRD, decision log, metrics, roadmap: the product layer |
 | `compliance_eval_agent/agent.py` | Bounded agent loop, step-0 pre-fetch, audited calibration, trace writer |
-| `compliance_eval_agent/tools.py` | The three local tools and their Ollama schemas |
-| `compliance_eval_agent/rubric.py` | Deterministic grading and the optional local judge |
-| `compliance_eval_agent/run_tests.py` | Suite runner, summaries, slice breakdowns |
-| `compliance_eval_agent/dataset.jsonl` | 10 labeled cases across 10 slices, 4 critical traps |
-| `compliance_eval_agent/data/` | `policies.md` and `records.json` (the only policy sources) |
+| `compliance_eval_agent/tools.py` | The three local tools: `lookup_policy`, `get_contractor_record`, `record_escalation` |
+| `compliance_eval_agent/rubric.py` | Deterministic grading: contract, accuracy, critical, trajectory, optional judge |
+| `compliance_eval_agent/dataset.jsonl` | 10 labelled cases across 10 slices, 4 critical traps |
+| `compliance_eval_agent/data/` | `policies.md` (11 rules, `POL-001` … `POL-011`) and `records.json` |
+| `compliance_eval_agent/results/` | Per-run JSONL and summary JSON: the source of every number here |
 | `compliance_eval_agent/traces/` | Per-case JSONL traces |
-| `compliance_eval_agent/results/` | Per-run results and summary JSON |
-| `compliance_eval_agent/case_studies/` | Portfolio case study, LinkedIn post, generated case studies |
-
-## Reading the numbers honestly
-
-- 10 cases, one per slice: a single flip moves a slice between 0.0 and 1.0. This is a small-sample
-  result, not a generalisation.
-- `v2`'s risk drop to 0.800 is `tc_09` (`needs_review/high`); `tc_04` was `rejected/high` in `v1`
-  and `v2`, and it is `needs_review/medium` in every clean run since: `v3_clean` answers it directly,
-  while `v4` and `v5` reach it through the audited harness calibration.
-- `full_v3_clean` re-measures the v3 gate because the first run was an Ollama outage, not the gate. The v3
-  source snapshot was not preserved, so the gate was rebuilt temporarily on the v5 source, and `agent.py`
-  was restored byte-for-byte afterwards (`git diff` empty). It is the gate on the final prompt, not the
-  whole v3 file.
-- In `full_v3_clean` the blocked answer's latency is logged on the gate event: 648.8 s of the 2,139.8 s
-  (10.8 min) is waiting on answers the gate rejected. The single stop is a follow-up Ollama timeout on
-  `tc_07`, not the gate itself.
-- The headline run grades with deterministic checks only; the judged run adds a local 1-5 score (mean 4.5).
-- Repeats agree (four extra runs, all 10/10), but `temperature: 0` and no seed flag mean this is not a
-  sampling distribution: one model, one machine and 10 cases still bound the claim.
-- The missing-info calibration is audited, not correct by construction: it keys off literal terms and logs
-  a `system_guard` event for every override.
-- Known residuals in `full_v5`: `tc_06` cites `POL-005` in prose where the tool returned `POL-008`; the
-  `tc_04` rationale says "active safety violation" while the calibrated decision is `needs_review`; and
-  `tc_07`'s pre-fetch query (`harness fall-protection`) matched no rule because the submission says
-  "fraying" while the topic list only has "frayed", so its rationale names a rule it never saw. All three
-  are described in the case study.
+| `compliance_eval_agent/case_studies/` | Technical appendix, LinkedIn posts, recording, generated case studies |
+| `compliance_eval_agent/tests/` | Deterministic tests, no model required |
 
 ## Tests and CI
 
-The grader is the product, so it is tested like one: 52 deterministic `unittest` cases cover citation
-grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema, the step
-budget, the committed case studies, the benchmark and repeatability tables here and in the portfolio
-study, the study's judge scores, model-call count and gate cost, and the demo transcript's figures.
-They use only the stdlib and never call a model:
+The evaluation is the product, so it is tested like one: 52 deterministic `unittest` cases cover
+citation grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema, the
+step budget, the committed case studies, the benchmark and repeatability tables here and in the
+technical appendix, its judge scores, model-call count and gate cost, and the demo transcript's
+figures. They use only the stdlib and never call a model.
 
 ```bash
 python3 -m unittest discover -s compliance_eval_agent/tests -v   # 52 tests, ~0.01 s
 ```
 
 `.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.10,
-3.11 and 3.13 (3.9 runs on the 22.04 image, because `setup-python` has no 3.9 build for
-`ubuntu-latest`/26.04 yet). No Ollama and no model downloads in CI, so grading the grader stays fast
-and hermetic.
+3.11 and 3.13. No Ollama and no model downloads in CI, so grading the grader stays fast and hermetic.
 
-## Status
+## Scope
 
-Pass 1 (agent, tools, data, traces), Pass 2 (rubric, runner, trace viewer, comparator, case-study
-generator), the portfolio layer (README, CHANGELOG, LICENSE, tests, CI) and five measured iterations are
-complete. Known next step: repeated runs for variance and a judged run for rationale quality (the two
-residuals above are documented, not hidden).
+Completed: the decision contract, the tool layer, the policy and records data, the deterministic
+rubric, the runner, the trace viewer, the run comparator, the case-study generator, the product
+documentation, the CI test suite, and five measured iterations plus four repeat runs.
+
+Not started, and deliberately so: a reviewer interface, a live queue integration, policy versioning,
+and a production feedback loop from human decisions. The roadmap explains why each waits.
+
+The technical appendix, including both generated case studies and the outage forensics, is
+[`compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md`](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md).
