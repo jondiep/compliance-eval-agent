@@ -35,6 +35,9 @@ README_PATH = BASE_DIR.parent / "README.md"
 STUDY_PATH = BASE_DIR / "case_studies" / "GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md"
 DEMO_TXT = BASE_DIR / "case_studies" / "demo.txt"
 DEMO_SH = BASE_DIR / "case_studies" / "demo.sh"
+LINKEDIN_PATH = BASE_DIR / "case_studies" / "LINKEDIN_POST_GUARDRAIL_TRIAGE.md"
+# The only committed run whose traces log the gate firing; it has no summary.
+V3_ATTEMPT = "full_v3_20261205T164126_364109Z"
 RESULTS_DIR = BASE_DIR / "results"
 TRACES_DIR = BASE_DIR / "traces"
 
@@ -92,6 +95,20 @@ def _table(lines: List[str], header_prefix: str) -> Tuple[List[str], List[List[s
             break
         rows.append([cell.strip() for cell in line.strip("|").split("|")])
     return header, rows
+
+
+def _gate_blocks(run_stem: str) -> Dict[str, int]:
+    """``required_tool_guard`` events per case in a run's committed traces."""
+    blocks: Dict[str, int] = {}
+    for path in sorted(TRACES_DIR.glob(f"{run_stem}_tc_*.jsonl")):
+        count = sum(
+            1
+            for event in generate_case_study.load_trace_events(path)
+            if event.get("tool_name") == "required_tool_guard"
+        )
+        if count:
+            blocks[f"tc_{path.stem.rsplit('_', 1)[-1]}"] = count
+    return blocks
 
 
 def _trace_figures(summary: Dict[str, Any]) -> Tuple[int, int, float]:
@@ -224,6 +241,28 @@ class PortfolioTablesTest(unittest.TestCase):
         logged_s = f"{latency / 1000:.1f}s"
         self.assertTrue(logged_ms in demo_text, f"demo.txt latency drifted: expected {logged_ms}")
         self.assertTrue(logged_s in demo_text, f"demo.txt latency drifted: expected {logged_s}")
+
+        # The study and the LinkedIn post quote the only committed run that logs
+        # the gate firing; count its graded records and gate events from the files.
+        graded = [
+            line
+            for line in (RESULTS_DIR / f"{V3_ATTEMPT}.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        cases = [
+            line
+            for line in (BASE_DIR / "dataset.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        graded_claim = f"graded {len(graded)} of the {len(cases)} cases"
+        self.assertTrue(graded_claim in self.study_text, f"study v3-attempt count drifted: expected {graded_claim!r}")
+        blocks = _gate_blocks(V3_ATTEMPT)
+        block_claim = f"{sum(blocks.values())} required_tool_guard events ({', '.join(sorted(blocks))})"
+        post_text = LINKEDIN_PATH.read_text(encoding="utf-8")
+        self.assertTrue(block_claim in post_text, f"LinkedIn post gate count drifted: expected {block_claim!r}")
+        tc07 = generate_case_study.load_trace_events(TRACES_DIR / f"{V3_ATTEMPT}_tc_07.jsonl")
+        self.assertEqual([e["step_index"] for e in tc07 if e.get("tool_name") == "required_tool_guard"], [1])
+        self.assertEqual((tc07[-1]["action"], tc07[-1]["step_index"]), ("final_answer", 4))
 
         # README quotes the suite's size four times; compare it with discovery so
         # adding or dropping a test fails here instead of silently drifting. This

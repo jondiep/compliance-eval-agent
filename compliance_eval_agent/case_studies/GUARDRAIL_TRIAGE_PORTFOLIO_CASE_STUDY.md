@@ -91,7 +91,7 @@ that the run behind these numbers never reached it.
 
 `results/` holds two `v3` attempts, and only one of them has a summary:
 
-- `full_v3_20261205T164126` ran the gate, reached 8 of the 10 cases and stopped without a summary. Its
+- `full_v3_20261205T164126` ran the gate, graded 8 of the 10 cases and stopped without a summary. Its
   `tc_07` trace shows the gate working: `system_guard` / `required_tool_guard` with
   `reason: missing_required_tool_lookup`, then `lookup_policy`, then an answer at step 4 of the 5-step
   budget.

@@ -26,7 +26,7 @@ I'd added a gate that blocked every final answer until the model called lookup_p
 
 The run I wrote up as proof hit 2/10 in 0.6 seconds. When I re-read the traces, every case's first call to the local model had returned HTTP 500, so the agent never reached the gate. It fell back to needs_review/high ten times, and two of those counted as passes because the fallback matched the label.
 
-The gate's only recorded block sits in an earlier attempt that stopped after 8 of 10 cases: one required_tool_guard event, then the lookup, then an answer at step 4 of 5. No run logged a guardrail stop from the gate itself.
+The gate's recorded blocks sit in an earlier attempt that graded 8 of 10 cases: 3 required_tool_guard events (tc_04, tc_07, tc_09), all at step 1. In tc_07, one block, then the lookup, then an answer at step 4 of 5. No run logged a guardrail stop from the gate itself.
 
 So I stopped negotiating with the model. Before its first turn, the agent now runs lookup_policy on a topic I pull from the submission, logs the call and the result as step 0, and hands that evidence over in the conversation. No loop, no nudging, no labels. That run came back 9/10, with zero guardrail stops and zero trajectory failures.
 
@@ -43,7 +43,7 @@ two `v3` attempts and the generated case studies.
 ```
 POST READY
 hook:      #3 Mistake Confession (rewritten after the trace check)
-length:    1,464 characters
+length:    1,509 characters
 humanizer: 78.8 PASS was measured on the previous draft; this rewrite was not re-scored because the
            li-human tooling is not installed in this workspace
 post at:   not set, no posting plan on file
