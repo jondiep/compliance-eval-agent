@@ -18,7 +18,7 @@ measured accuracy, JSONL traces and unit tests instead of an unauditable chat.
 - **Human-in-the-loop governance:** `system_guard` overrides stay separate from `model` tool calls, and
   missing-detail edge cases calibrate to `needs_review` instead of false rejections.
 
-**Full PM case study:** [Guardrail Triage — From a 2/10 Regression to 10/10](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md)
+**Full PM case study:** [Guardrail Triage — From a 2/10 Outage to 10/10](compliance_eval_agent/case_studies/GUARDRAIL_TRIAGE_PORTFOLIO_CASE_STUDY.md)
 
 A local contractor-compliance triage agent with a measured evaluation loop: a bounded tool-calling
 agent over a policy manual, a deterministic rubric, JSONL traces, five iterations of prompt and harness

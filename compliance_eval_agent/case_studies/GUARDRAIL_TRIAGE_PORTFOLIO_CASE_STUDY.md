@@ -1,4 +1,4 @@
-# Guardrail Triage: From a 2/10 Regression to 10/10
+# Guardrail Triage: From a 2/10 Outage to 10/10
 
 A case study of a small local agent that triages contractor compliance submissions, and of a run
 that looked like a guardrail regression until its traces showed a model outage.
