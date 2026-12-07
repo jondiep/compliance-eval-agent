@@ -13,7 +13,7 @@ measured accuracy, JSONL traces and unit tests instead of an unauditable chat.
   (2,139.8 s → 401.3 s), reduced model calls 64% (28 → 10) and left zero ungrounded `cited_sources`
   (5 → 0 cases).
 - **Evaluation & reliability:** Five measured iterations ending at 10/10 decision and risk accuracy, a
-  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 49 CI
+  4.5/5 LLM-judge rationale score on a separate judged run, backed by committed JSONL traces and 52 CI
   unit tests.
 - **Human-in-the-loop governance:** `system_guard` overrides stay separate from `model` tool calls, and
   missing-detail edge cases calibrate to `needs_review` instead of false rejections.
@@ -106,7 +106,7 @@ The four commands are in `compliance_eval_agent/case_studies/demo.sh`; re-record
 ## Quickstart
 
 ```bash
-python3 -m unittest discover -s compliance_eval_agent/tests -v   # 49 tests, no model needed
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 52 tests, no model needed
 ollama pull qwen3:8b                                          # local model, no API key
 python3 compliance_eval_agent/run_tests.py --run-name full_v5 # 10 cases; writes results/<run>_<ts>.jsonl + summary
 ```
@@ -186,12 +186,14 @@ call, so the evaluation can tell who did what.
 
 ## Tests and CI
 
-The grader is the product, so it is tested like one: 49 deterministic `unittest` cases cover citation
+The grader is the product, so it is tested like one: 52 deterministic `unittest` cases cover citation
 grounding, the missing-info calibration matrix, the pre-fetch query, the trace schema, the step
-budget and the committed case studies. They use only the stdlib and never call a model:
+budget, the committed case studies, the benchmark and repeatability tables here and in the portfolio
+study, the study's judge scores, model-call count and gate cost, and the demo transcript's figures.
+They use only the stdlib and never call a model:
 
 ```bash
-python3 -m unittest discover -s compliance_eval_agent/tests -v   # 49 tests, ~0.01 s
+python3 -m unittest discover -s compliance_eval_agent/tests -v   # 52 tests, ~0.01 s
 ```
 
 `.github/workflows/tests.yml` runs `py_compile` on every module plus that suite on Python 3.9, 3.10,
