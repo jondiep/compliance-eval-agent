@@ -10,11 +10,16 @@ timestamps; they agree to the 0.1 s both are rounded to, except
 ``full_v3_clean``, whose summary window includes the machine sleep described
 in both footnotes. That single 2,139.8 s figure is quoted, not recorded, so
 the demo and the study are checked against each other rather than against a file.
+
+The last check is the documents' own size claim: README quotes the number of
+deterministic tests four times, so those counts are compared with what
+``unittest`` discovery actually finds.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from datetime import datetime
@@ -43,6 +48,10 @@ REPEATABILITY_DOCUMENTS = (STUDY_PATH, README_PATH)
 # committed file records.
 RUNTIME_EXEMPT = {"full_v3_clean"}
 
+# README's four phrasings of the suite's size: "52 CI unit tests", "# 52 tests,
+# no model needed", "52 deterministic `unittest` cases" and "# 52 tests, ~0.01 s".
+TEST_COUNT_CLAIM = re.compile(r"(\d+)\s+(?:CI\s+unit\s+)?tests?\b|(\d+)\s+deterministic\s+`unittest`\s+cases")
+
 
 def _plain(cell: str) -> str:
     """Strip the emphasis the documents use inside table cells."""
@@ -60,6 +69,12 @@ def _load_summaries() -> Dict[str, Dict[str, Any]]:
 def _results_path(summary: Dict[str, Any]) -> Path:
     """Committed summaries record absolute paths from the machine that ran them."""
     return RESULTS_DIR / Path(summary["results_path"]).name
+
+
+def _discovered_test_count() -> int:
+    """What ``python3 -m unittest discover -s compliance_eval_agent/tests`` finds."""
+    suite = unittest.TestLoader().discover(str(BASE_DIR / "tests"), pattern="test*.py")
+    return suite.countTestCases()
 
 
 def _wall_seconds(summary: Dict[str, Any]) -> float:
@@ -209,3 +224,14 @@ class PortfolioTablesTest(unittest.TestCase):
         logged_s = f"{latency / 1000:.1f}s"
         self.assertTrue(logged_ms in demo_text, f"demo.txt latency drifted: expected {logged_ms}")
         self.assertTrue(logged_s in demo_text, f"demo.txt latency drifted: expected {logged_s}")
+
+        # README quotes the suite's size four times; compare it with discovery so
+        # adding or dropping a test fails here instead of silently drifting. This
+        # lives inside an existing test on purpose: a test of its own would change
+        # the number it is checking.
+        discovered = _discovered_test_count()
+        counts = [int(number or other) for number, other in TEST_COUNT_CLAIM.findall(self.readme_text)]
+        self.assertEqual(len(counts), 4, f"README should quote the test count four times, found {counts}")
+        self.assertEqual(
+            set(counts), {discovered}, f"README test counts drifted: suite discovers {discovered}, README says {counts}"
+        )
